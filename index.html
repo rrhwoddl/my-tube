@@ -78,6 +78,16 @@ main { padding: 0 16px 32px; }
 .rows .text { padding: 0; }
 .rows .title { font-size: 15px; }
 .rows .by { font-size: 13px; }
+.rec .text { position: relative; padding-right: 40px; }
+.rec .icon { position: absolute; top: 2px; right: -8px; }
+.why { font-size: 13px; font-weight: 600; color: var(--focus); }
+.bar.rechead { flex-wrap: nowrap; margin-bottom: 14px; }
+.rechead .hint { margin: 0; flex: 1; min-width: 0; }
+.option { display: block; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.option small { display: block; font-size: 14px; color: var(--soft); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tag { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 22px; background: none; font-weight: 600; font-size: 15px; }
+.tag span { margin-left: 8px; color: var(--soft); }
 .shelf { grid-column: 1 / -1; min-width: 0; }
 .shelf h2 { font-size: 18px; margin-bottom: 10px; }
 .strip { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 6px; }
@@ -243,9 +253,10 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 <dialog id="settings" aria-labelledby="setTitle">
   <div class="dhead"><h2 id="setTitle">설정</h2><button class="icon" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <section><h3>YouTube API 키</h3><p>추천, 쇼츠, 검색, 구독, 댓글에 필요합니다. 이 브라우저에만 저장되고 GitHub에는 올라가지 않습니다.</p><div id="keySlot"></div></section>
+  <section><h3>내 관심사</h3><p>적어 둔 주제의 영상을 더 많이 추천합니다. 쉼표로 여러 개를 넣을 수 있습니다.</p><div id="likeSlot"></div></section>
   <section><h3>구독 채널 가져오기</h3><p>구글 테이크아웃(takeout.google.com)에서 받은 구독 목록 CSV 파일을 고르면 채널이 한꺼번에 추가됩니다.</p>
     <button class="ghost" id="csvPick" type="button">CSV 파일 고르기</button><input id="csv" type="file" accept=".csv,text/csv" hidden></section>
-  <section><h3>시청 기록</h3><p>추천은 이 브라우저의 시청 기록으로 만들어집니다.</p><button class="ghost" id="clearHistory" type="button">시청 기록 지우기</button></section>
+  <section><h3>시청 기록</h3><p>추천은 이 브라우저 안에서만 계산합니다. 지우면 추천도 처음부터 다시 배웁니다.</p><button class="ghost" id="clearHistory" type="button">시청 기록 지우기</button></section>
 </dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="dhead"><h2 id="sheetTitle">댓글</h2><button class="icon" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -268,7 +279,7 @@ const ICONS = {
   save: '<path d="M6 3.500h12v17l-6-4.500-6 4.500z"/>',
   chat: '<path d="M4 5h16v11h-8l-5 4v-4H4z"/>',
   share: '<path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v8h14v-8"/>',
-  up: '<path d="M5 15l7-7 7 7"/>', down: '<path d="M5 9l7 7 7-7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  up: '<path d="M5 15l7-7 7 7"/>', down: '<path d="M5 9l7 7 7-7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', dots: '<path d="M12 5.500v.01M12 12v.01M12 18.500v.01" stroke-width="3.500"/>'
 };
 const iconButton = (name, label, onclick) => {
   const b = el('button', { type: 'button', className: 'icon', ariaLabel: label, onclick });
@@ -358,7 +369,7 @@ function normalize(i) {
   const video = {
     v: i.id, list: '', title: s.title || '', by: s.channelTitle || '', ch: s.channelId || '', date: s.publishedAt || '',
     desc: s.description || '', cat: s.categoryId || '', live: s.liveBroadcastContent === 'live', dur: isoSeconds((i.contentDetails || {}).duration),
-    views: st.viewCount === undefined ? undefined : +st.viewCount, likes: st.likeCount === undefined ? undefined : +st.likeCount,
+    tags: s.tags || [], views: st.viewCount === undefined ? undefined : +st.viewCount, likes: st.likeCount === undefined ? undefined : +st.likeCount,
     comments: st.commentCount === undefined ? undefined : +st.commentCount,
     img: (t.maxres || t.standard || t.medium || {}).url || '', ok: (i.status || {}).embeddable !== false,
     tall: p.embedWidth ? +p.embedWidth < +p.embedHeight : undefined
@@ -392,7 +403,6 @@ async function search(q, extra, token) {
   return { items: d.items || [], token: d.nextPageToken || '' };
 }
 
-/* ================= 추천: 구독, 시청 기록, 보관함의 채널에서 고르기 ================= */
 const mix = (...arrays) => {
   const out = [], seen = new Set();
   for (let i = 0; arrays.some(a => i < a.length); i++) for (const a of arrays) {
@@ -408,25 +418,229 @@ const settled = async jobs => {
   if (!good.length && r.length) { const bad = r.find(x => x.reason.kind !== 'notfound'); if (bad) throw bad.reason; }
   return good;
 };
-async function fillChannels() {    // 예전에 저장된 기록에는 채널 정보가 없어 한 번 채웁니다
-  const all = [...lists.recent, ...lists.saved].filter(i => i.v && !i.ch).slice(0, 50);
-  if (!all.length) return;
-  const found = new Map((await details(all.map(i => i.v))).map(v => [v.v, v]));
-  for (const i of all) { const d = found.get(i.v); i.ch = d ? d.ch : 'none'; if (d) i.dur = d.dur; }
-  store.set('recent', lists.recent); store.set('saved', lists.saved);
+/* ================= 맞춤 추천 =================
+   1. 배우기: 본 시간, 저장, 구독, 검색, 관심 없음을 신호로 모읍니다 (2주마다 영향이 절반으로 줄어듦)
+   2. 후보 모으기: 좋아하는 채널, 관심사 검색, 좋아하는 분야의 인기 영상
+   3. 점수: 채널 + 관심 단어 + 분야 + 최신 + 인기 - 이미 보여 준 횟수
+   4. 섞기: 같은 채널이 몰리지 않게 하고, 6개마다 새로운 채널을 하나 넣습니다 */
+const DAY = 86400e3, HALF_LIFE = 14 * DAY, SEARCHES_A_DAY = 12;
+let taste = store.get('taste', {});            // { 영상ID: { ch, cat, kw, w, sec, at } }
+let shown = store.get('shown', {});            // { 영상ID: [보여 준 횟수, 날짜] }
+let mind = { likes: [], muted: [], blocked: [], queries: [], ...store.get('mind', {}) };
+const saveMind = () => store.set('mind', mind);
+const today = () => Math.floor(Date.now() / DAY);
+
+const STOP = new Set(('영상 동영상 공식 채널 구독 좋아요 오늘 이번 진짜 정말 그리고 하는 있는 없는 이유 방법 최초 공개 모음 하이라이트 풀버전 예고편 티저 라이브 쇼츠 유튜브 브이로그 ' +
+  'official video music mv teaser trailer live shorts short youtube full the and for with you your this that from how what why are was feat ver version hd 4k ep new vlog channel subscribe best top').split(' '));
+function words(text) {
+  return (String(text).toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]+/gu) || [])
+    .map(w => /^[가-힣]{3,}$/.test(w) ? w.replace(/(에서|으로|에게|까지|부터|을|를|은|는|의|에)$/, '') : w)
+    .filter(w => w.length > 1 && !/^\d+[가-힣]{0,2}$/.test(w) && !STOP.has(w));
 }
-function favoriteChannels(n) {
-  const score = new Map(), add = (ch, s) => { if (/^UC/.test(ch || '')) score.set(ch, (score.get(ch) || 0) + s); };
-  lists.recent.forEach((i, at) => add(i.ch, at < 10 ? 2 : 1)); lists.saved.forEach(i => add(i.ch, 1)); subs.forEach(s => add(s.ch, 2));
-  return [...score].map(([ch, s]) => [ch, s * (0.5 + Math.random())]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+function keywords(d) {
+  if (d.kw) return d.kw;
+  const own = new Set(words(d.by || ''));     // 채널 이름은 채널 점수로 따로 셉니다
+  return d.kw = [...new Set([...words(d.title || ''), ...(d.tags || []).slice(0, 12).flatMap(words)])].filter(w => !own.has(w)).slice(0, 16);
+}
+
+/* 1. 배우기 */
+function learn(v, w, sec) {
+  const d = known.get(v) || {}, old = taste[v] || {};
+  taste[v] = { ch: d.ch || old.ch || '', cat: d.cat || old.cat || '', kw: d.title ? keywords(d) : old.kw || [], w, sec: sec || old.sec || 0, at: Date.now() };
+}
+function saveTaste() {
+  const keep = Object.entries(taste).sort((a, b) => b[1].at - a[1].at).slice(0, 400);
+  taste = Object.fromEntries(keep); store.set('taste', taste);
+}
+const live = {};                               // 지금 재생 중인 영상의 본 시간
+function tick(kind, p, v, step) {
+  if (!v || !p || !p.getPlayerState || p.getPlayerState() !== 1) return;
+  if (!live[kind] || live[kind].v !== v) { finish(kind); live[kind] = { v, sec: 0, dur: 0 }; }
+  const l = live[kind];
+  l.sec += step; l.dur = (p.getDuration && p.getDuration()) || l.dur;
+  const part = l.dur ? Math.min(l.sec / l.dur, 1) : 0;
+  const w = kind === 'reel' ? part * .7 : Math.max(Math.min(part * 1.3, 1), Math.min(l.sec / 600, 1));
+  const old = taste[v];
+  if (l.sec >= (kind === 'reel' ? 3 : 15)) learn(v, Math.max(w, old && old.w > 0 ? old.w : 0), l.sec);
+}
+function finish(kind) {                        // 금방 넘긴 영상은 약한 감점
+  const l = live[kind];
+  if (!l) return;
+  delete live[kind];
+  const skipped = kind === 'reel' ? l.dur > 8 && l.sec / l.dur < .25 : l.dur > 90 && l.sec < 15;
+  if (skipped && !(taste[l.v] && taste[l.v].w > 0)) learn(l.v, -.3, l.sec);
+  saveTaste();
+}
+let ticks = 0;
+setInterval(() => {
+  tick('main', player, current && current.v, 3);
+  tick('reel', reel.player, reel.loaded, 3);
+  if (++ticks % 5 === 0 && Object.keys(live).length) saveTaste();
+}, 3000);
+window.addEventListener('pagehide', () => { finish('main'); finish('reel'); saveTaste(); store.set('shown', shown); });
+
+async function catchUp() {                     // 새 알고리즘 이전의 기록도 한 번 배우고, 빠진 채널 정보를 채웁니다
+  const done = store.get('caughtUp', false);
+  const old = [...lists.saved, ...lists.recent].filter(i => i.v && (!i.ch || (!done && !taste[i.v]) || (taste[i.v] && !taste[i.v].ch))).slice(0, 100);
+  if (old.length) {
+    const found = new Map((await details(old.map(i => i.v))).map(d => [d.v, d]));
+    old.forEach((i, n) => {
+      const d = found.get(i.v), t = taste[i.v];
+      i.ch = d ? d.ch : i.ch || 'none'; if (d) i.dur = d.dur;
+      if (t) { learn(i.v, t.w, t.sec); taste[i.v].at = t.at; taste[i.v].ch = taste[i.v].ch || 'none'; }
+      else if (!done && !(current && current.v === i.v)) { learn(i.v, d ? .4 : 0); taste[i.v].at -= n * 3600e3; }
+    });
+    store.set('recent', lists.recent); store.set('saved', lists.saved); saveTaste();
+  }
+  store.set('caughtUp', true);
+}
+function profile() {
+  const ch = new Map(), cat = new Map(), kw = new Map();
+  const add = (m, k, x) => { if (k && k !== 'none') m.set(k, (m.get(k) || 0) + x); };
+  const kept = new Set(lists.saved.map(i => i.v));
+  for (const [v, t] of Object.entries(taste)) {
+    const x = (t.w + (kept.has(v) ? .8 : 0)) * Math.pow(.5, (Date.now() - t.at) / HALF_LIFE);
+    add(ch, t.ch, x); add(cat, t.cat, x);
+    t.kw.forEach(k => add(kw, k, x / Math.sqrt(t.kw.length || 1)));
+  }
+  subs.forEach(s => add(ch, s.ch, 1));
+  for (const q of mind.queries) words(q.q).forEach(k => add(kw, k, .6 * Math.pow(.5, (Date.now() - q.at) / HALF_LIFE)));
+  const top = Math.max(.5, ...kw.values());
+  mind.likes.forEach(l => words(l).forEach(k => kw.set(k, (kw.get(k) || 0) + top)));
+  mind.muted.forEach(k => kw.delete(k));
+  const scale = m => { const x = Math.max(.5, ...m.values()); return new Map([...m].map(([k, n]) => [k, Math.max(n / x, -1)])); };
+  return { ch: scale(ch), cat: scale(cat), kw: scale(kw) };
+}
+const best = (m, n) => [...m].filter(x => x[1] > .03).sort((a, b) => b[1] - a[1]).slice(0, n);
+const lucky = (pairs, n) => pairs.map(([k, x]) => [k, Math.pow(Math.random(), 1 / Math.max(x, .02))]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);   // 점수가 높을수록 잘 뽑힘
+const favoriteChannels = (n, me = profile()) => lucky(best(me.ch, 60).filter(([c]) => /^UC/.test(c) && !mind.blocked.some(b => b.ch === c)), n);
+
+/* 2. 후보 모으기 */
+async function topics(me, force) {             // 관심사 검색: 하루 12번까지만 써서 직접 검색할 몫을 남깁니다
+  let old = store.get('topics', []).filter(t => Date.now() - t.at < DAY);
+  const used = store.get('topicUse', { day: 0, n: 0 }), n = used.day === today() ? used.n : 0;
+  const stale = !old.length || Date.now() - old[0].at > 3 * 3600e3;
+  if ((force || stale) && n < SEARCHES_A_DAY) {
+    const tried = new Set(old.map(t => t.q));
+    const liked = Object.entries(taste).filter(([, t]) => t.w > .2 && t.kw.length).map(([v, t]) => [v, t.w * Math.pow(.5, (Date.now() - t.at) / HALF_LIFE)]);
+    // 직접 적은 관심사를 먼저, 그다음 재미있게 본 영상의 핵심 단어로 검색
+    const ideas = [...mind.likes, ...lucky(liked, 6).map(v => taste[v].kw.filter(k => (me.kw.get(k) || 0) > 0).sort((a, b) => me.kw.get(b) - me.kw.get(a)).slice(0, 2).join(' ')), ...lucky(best(me.kw, 12), 6)];
+    const q = ideas.find(x => x && !tried.has(x));
+    if (q && !tried.has(q)) {
+      try {
+        const res = await search(q, { type: 'video', videoEmbeddable: 'true', videoDuration: Math.random() < .5 ? 'medium' : 'any' });
+        store.set('topicUse', { day: today(), n: n + 1 });
+        old = [{ q, at: Date.now(), ids: res.items.map(i => i.id.videoId) }, ...old].slice(0, SEARCHES_A_DAY);
+        store.set('topics', old);
+      } catch (e) { if (e.kind !== 'searchquota') throw e; }
+    }
+  }
+  return old.flatMap(t => t.ids);
 }
 let pool = [];
-async function buildPool() {
-  await fillChannels();
-  const channels = favoriteChannels(10), watched = new Set(lists.recent.map(i => i.v));
-  const own = channels.length ? (await settled(channels.map(c => uploads(c, 15)))).map(p => p.ids) : [];
-  pool = mix(...own).filter(v => !watched.has(v));
-  return pool.length;
+async function buildPool(force) {
+  await catchUp();
+  const me = profile(), quiet = e => { if (['nokey', 'key', 'quota', 'network'].includes(e.kind)) throw e; return []; };
+  const favs = favoriteChannels(12, me), cats = lucky(best(me.cat, 4), 2);
+  const [own, found, ...hot] = await Promise.all([
+    favs.length ? settled(favs.map(c => uploads(c, 20))).then(p => p.flatMap(x => x.ids)).catch(quiet) : [],
+    me.kw.size ? topics(me, force).catch(quiet) : [],
+    ...['', ...cats].map(c => popular(c).then(p => p.items.map(i => i.v)).catch(quiet))
+  ]);
+  pool = rank(await details([...own, ...found, ...hot.flat()]), { me });
+  return me.ch.size + me.kw.size;
+}
+
+/* 3. 점수와 4. 섞기 */
+function rank(videos, { me = profile(), near = null, shorts = false } = {}) {
+  const seen = new Set(lists.recent.map(i => i.v)), blocked = new Set(mind.blocked.map(b => b.ch)), subbed = new Set(subs.map(s => s.ch));
+  const list = [...new Map(videos.map(v => [v.v, v])).values()].filter(v => !blocked.has(v.ch) && !(near && near.v === v.v) &&
+    (shorts || (!seen.has(v.v) && !(taste[v.v] && taste[v.v].w !== 0) && (v.dur > 60 || v.live))));
+  const df = new Map();
+  list.forEach(v => keywords(v).forEach(k => df.set(k, (df.get(k) || 0) + 1)));
+  const rare = k => Math.min(1, Math.log(1 + list.length / (df.get(k) || 1)) / 3);   // 흔한 단어는 덜 중요하게
+  const nearKw = near ? new Set(keywords(near)) : null;
+  const scored = list.map(v => {
+    const c = me.ch.get(v.ch) || 0;
+    const hits = keywords(v).map(k => [k, (me.kw.get(k) || 0) * rare(k)]).filter(h => h[1]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4);
+    const k = Math.max(-1, Math.min(1.2, hits.reduce((a, h) => a + h[1], 0)));
+    const g = me.cat.get(v.cat) || 0, age = Math.max(0, (Date.now() - Date.parse(v.date)) / DAY) || 0;
+    const fresh = Math.exp(-age / 21), pop = Math.min(1, Math.log10((v.views || 0) + 1) / 7), like = v.views ? Math.min(1, (v.likes || 0) / v.views * 20) : 0;
+    const n = shown[v.v] && today() - shown[v.v][1] < 4 ? shown[v.v][0] : 0;
+    let x = 1.6 * c + 1.8 * k + .5 * g + .6 * fresh + .35 * pop + .2 * like - .7 * Math.min(n, 3) + .25 * Math.random();
+    if (near) x += 1.6 * Math.min(1, keywords(v).filter(w => nearKw.has(w)).reduce((a, w) => a + rare(w), 0) / 2) + (v.ch === near.ch ? .8 : 0);
+    const why = hits[0] && hits[0][1] * 1.8 > 1.6 * c && hits[0][1] > .08 ? '관심사: ' + hits[0][0] : subbed.has(v.ch) ? '구독한 채널' : c > .1 ? '자주 보는 채널' : g > .3 ? '좋아하는 분야' : '인기 영상';
+    return { v, x, why, fresh: !(c > 0) };
+  }).sort((a, b) => b.x - a.x);
+  const out = [], near8 = [];
+  while (scored.length && out.length < 240) {
+    const explore = !shorts && !near && me.ch.size && out.length % 6 === 5;
+    let at = -1, top = -Infinity;
+    for (let i = 0; i < scored.length && i < 90; i++) {
+      const s = scored[i];
+      if (explore && !s.fresh) continue;
+      const x = s.x - .8 * near8.filter(c => c === s.v.ch).length;
+      if (x > top) { top = x; at = i; }
+    }
+    if (at < 0) at = 0;
+    const [s] = scored.splice(at, 1);
+    near8.push(s.v.ch); if (near8.length > 8) near8.shift();
+    out.push(Object.assign(s.v, { why: explore && s.fresh && !/^관심사/.test(s.why) ? '새로운 채널' : s.why }));
+  }
+  return out;
+}
+
+/* 화면에 1초 넘게 보인 추천은 다음 새로고침 때 뒤로 보냅니다 */
+const timers = new Map();
+const watcher = new IntersectionObserver(es => es.forEach(e => {
+  clearTimeout(timers.get(e.target)); timers.delete(e.target);
+  if (e.isIntersecting) timers.set(e.target, setTimeout(() => {
+    watcher.unobserve(e.target); timers.delete(e.target);
+    const v = e.target.dataset.v, old = shown[v];
+    shown[v] = [(old && today() - old[1] < 4 ? old[0] : 0) + 1, today()];
+    const all = Object.entries(shown).filter(x => today() - x[1][1] < 4);
+    shown = Object.fromEntries(all.slice(-800)); store.set('shown', shown);
+  }, 1000));
+}), { threshold: .5 });
+function recCard(i) {
+  const n = card(i);
+  n.dataset.v = i.v; n.classList.add('rec'); watcher.observe(n);
+  n.querySelector('.text').append(el('p', { className: 'why', textContent: i.why }), iconButton('dots', (i.title || '영상') + ' 추천 조절', () => tune(i, n)));
+  return n;
+}
+function openSheet(title, ...body) { $('sheetTitle').textContent = title; $('sheetBody').replaceChildren(...body); if (!$('sheet').open) $('sheet').showModal(); }
+function tune(i, node) {
+  const drop = () => { $('sheet').close(); pool = pool.filter(p => p.v !== i.v && !mind.blocked.some(b => b.ch === p.ch)); node.remove(); };
+  const option = (title, text, act) => { const b = el('button', { type: 'button', className: 'option', onclick: act }, el('b', { textContent: title }), el('small', { textContent: text })); return b; };
+  openSheet('추천 조절', el('p', { className: 'hint', textContent: '추천한 이유: ' + i.why }),
+    option('비슷한 영상 더 보기', '이 영상의 주제를 더 자주 추천합니다', () => { learn(i.v, .8); taste[i.v].w = .8; saveTaste(); $('sheet').close(); toast('비슷한 영상을 더 추천합니다. 새로고침하면 반영됩니다'); }),
+    option('관심 없음', '이 영상과 비슷한 주제를 덜 추천합니다', () => { learn(i.v, -1); saveTaste(); drop(); toast('비슷한 영상을 덜 추천합니다'); }),
+    option('이 채널 추천 안 함', (i.by || '이 채널') + '의 영상을 추천에서 뺍니다', () => {
+      mind.blocked.push({ ch: i.ch, name: i.by }); saveMind(); drop();
+      document.querySelectorAll('.card.rec').forEach(c => { if ((known.get(c.dataset.v) || {}).ch === i.ch) c.remove(); });
+      toast((i.by || '이 채널') + ' 채널을 추천에서 뺐습니다');
+    }));
+}
+/* 설정의 내 관심사 */
+function interests() {
+  const box = el('div'), me = profile();
+  const chip = (text, off) => { const b = el('button', { type: 'button', className: 'tag', onclick: () => { off(); pool = []; box.replaceWith(interests()); } }, text, el('span', { textContent: '×' })); b.setAttribute('aria-label', text + ' 빼기'); return b; };
+  const mine = mind.likes.map(l => chip(l, () => { mind.likes = mind.likes.filter(x => x !== l); saveMind(); }));
+  const have = new Set(mind.likes.flatMap(words));
+  const found = best(me.kw, 24).filter(([k]) => !have.has(k)).slice(0, 14).map(([k]) => chip(k, () => { mind.muted.push(k); saveMind(); }));
+  const input = el('input', { className: 'field', type: 'text', maxLength: 30, placeholder: '예: 캠핑, 축구, 베이킹' });
+  input.setAttribute('aria-label', '관심사 추가');
+  const form = el('form', { className: 'keyform' }, input, el('button', { className: 'primary', type: 'submit', textContent: '추가' }));
+  form.onsubmit = e => {
+    e.preventDefault();
+    const add = input.value.split(',').map(x => x.trim()).filter(x => x && !mind.likes.includes(x));
+    if (!add.length) return input.focus();
+    mind.likes = [...add, ...mind.likes].slice(0, 20); mind.muted = mind.muted.filter(k => !add.flatMap(words).includes(k)); saveMind(); pool = [];
+    const next = interests(); box.replaceWith(next); next.querySelector('input').focus();
+  };
+  box.append(form, mine.length ? el('div', { className: 'tags' }, mine) : '', found.length ? el('p', { textContent: '시청 기록에서 찾은 관심사입니다. 누르면 추천에서 빠집니다.', style: 'margin:14px 0 6px' }) : '', found.length ? el('div', { className: 'tags' }, found) : '');
+  if (mind.blocked.length) box.append(el('p', { textContent: '추천에서 뺀 채널입니다. 누르면 다시 추천합니다.', style: 'margin:14px 0 6px' }), el('div', { className: 'tags' }, mind.blocked.map(b => chip(b.name || '채널', () => { mind.blocked = mind.blocked.filter(x => x.ch !== b.ch); saveMind(); }))));
+  return box;
 }
 
 /* ================= 카드 ================= */
@@ -593,20 +807,25 @@ async function showHome(fresh) {
       let token = '';
       return feed(grid, async () => { const r = await popular(tab, token); token = r.token; return { items: r.items, more: !!token }; }, card, '지금은 이 분야의 인기 영상을 받을 수 없습니다');
     }
-    let at = 0, own = 0, first = true;
+    let at = 0;
+    const again = el('button', { className: 'ghost', type: 'button', textContent: '추천 새로고침', hidden: true });
+    const hint = el('p', { className: 'hint', textContent: '' });
+    grid.before(el('div', { className: 'bar rechead' }, hint, again));
+    again.onclick = async () => {
+      again.disabled = true; again.textContent = '새로 고르는 중';
+      const see = v => { const o = shown[v]; if (!o || today() - o[1] > 3) shown[v] = [1, today()]; };
+      grid.querySelectorAll('.card.rec').forEach((c, i) => { if (i < 12) see(c.dataset.v); });   // 새로고침하면 앞쪽 영상이 바뀌도록
+      try { await buildPool(true); if (visit === mine && homeTab === tab) { window.scrollTo(0, 0); await draw(); } }
+      catch (e) { again.disabled = false; again.textContent = '추천 새로고침'; toast(e.kind === 'quota' ? '오늘 API 사용량을 다 썼습니다' : '새로 고르지 못했습니다. 잠시 후 다시 시도해 주세요'); }
+    };
     await feed(grid, async () => {
-      if (first) own = fresh || !pool.length ? await buildPool() : pool.length;
-      const ids = pool.slice(at, at + 24); at += 24;
-      const mineVideos = ids.length ? (await details(ids)).filter(v => v.dur > 60 || v.live) : [];
-      let items = mineVideos;
-      if (first && mineVideos.length < 24) {
-        const hot = (await popular('').catch(e => { if (!mineVideos.length) throw e; return { items: [] }; })).items;
-        items = mix(mineVideos, hot);
-      }
-      if (first && visit === mine) grid.before(el('p', { className: 'hint', textContent: own ? '구독한 채널과 최근 본 영상을 바탕으로 골랐습니다.' : '아직 시청 기록이 없어 인기 영상을 보여 드립니다. 영상을 보거나 채널을 구독하면 추천이 바뀝니다.' }));
-      first = false;
+      if (!at && (fresh || !pool.length)) { fresh = false; await buildPool(); }
+      const items = pool.slice(at, at + 24); at += 24;
+      const learned = Object.values(taste).some(t => t.w > 0) || subs.length || mind.likes.length;
+      hint.textContent = learned ? '본 시간, 저장, 구독, 검색을 바탕으로 골랐습니다.' : '아직 취향을 몰라 인기 영상을 보여 드립니다. 설정에서 관심사를 적으면 바로 바뀝니다.';
+      again.hidden = false;
       return { items, more: at < pool.length };
-    });
+    }, recCard);
     if (visit !== mine || homeTab !== tab || !grid.isConnected) return;
     if (!store.get('key', '')) {
       if (lists.recent.length) body.append(el('h2', { textContent: '최근 본 영상', style: 'font-size:18px;margin-bottom:10px' }), el('div', { className: 'grid' }, lists.recent.slice(0, 12).map(i => card(i))));
@@ -751,6 +970,7 @@ function showWatch(item) {
   play(item);
 }
 async function play(item) {
+  finish('main');
   const mine = ++turn, k = known.get(item.v) || {};
   current = { ...slim({ ...k, ...item }), short: false };
   problemText = '';
@@ -836,10 +1056,9 @@ async function loadInfo() {
     if (stale()) return;
     channel = c; drawInfo();
     let rec = [];
-    try { if (!pool.length) await buildPool(); rec = await details(pool.slice(0, 20)); } catch (e) {}
+    try { if (!pool.length) await buildPool(); rec = pool.slice(0, 60); } catch (e) {}
     if (stale()) return;
-    const watched = new Set(lists.recent.slice(0, 40).map(i => i.v));
-    nextItems = mix(own, rec, hot).filter(i => i.v !== v && !watched.has(i.v) && (i.dur > 60 || i.live)).slice(0, 30);
+    nextItems = rank([...own, ...rec, ...hot], { near: { ...d, v } }).slice(0, 30);
     list.append(...nextItems.map(i => card(i)));
     const similar = el('button', { className: 'ghost more', type: 'button', textContent: '비슷한 영상 더 찾기' });
     similar.onclick = async () => {        // 검색을 1번 사용합니다
@@ -936,7 +1155,7 @@ async function fillReel(more) {
   reel.busy = (async () => {
     const jobs = [];
     if (!more) {
-      await fillChannels();
+      await catchUp();
       jobs.push(settled(favoriteChannels(8).map(c => shortsOf(c, 10))).then(p => mix(...p.map(x => x.ids))));
     }
     if (!reel.asked || reel.token) jobs.push((async () => {       // 검색 횟수를 아끼려고 3시간 동안 다시 씁니다
@@ -954,9 +1173,10 @@ async function fillReel(more) {
     const ids = mix(...parts).filter(v => !have.has(v));
     const found = ids.length ? (await details(ids, true)).filter(i => i.dur > 0 && i.dur <= 180 && i.tall !== false && !i.live) : [];
     found.forEach(i => { i.short = true; });
-    const fresh = found.filter(i => !seen.has(i.v));
+    const sorted = rank(found, { shorts: true });
+    const fresh = sorted.filter(i => !seen.has(i.v));
     reel.filled = true;
-    reel.items.push(...(fresh.length >= 5 || more ? fresh : [...fresh, ...found.filter(i => seen.has(i.v))]));
+    reel.items.push(...(fresh.length >= 5 || more ? fresh : [...fresh, ...sorted.filter(i => seen.has(i.v))]));
   })().finally(() => { reel.busy = null; });
   return reel.busy;
 }
@@ -982,7 +1202,7 @@ function shortNode(i, n) {
   frame.style.backgroundImage = 'url("https://i.ytimg.com/vi/' + i.v + '/hqdefault.jpg")';
   const s = el('article', { className: 'short' }, frame, el('div', { className: 'under' },
     el('div', {}, el('p', { className: 'title', textContent: d.title || '쇼츠' }), el('p', { className: 'by' }, d.by && (/^UC/.test(d.ch || '') ? el('a', { href: '?c=' + d.ch, textContent: d.by }) : d.by))),
-    save, iconButton('chat', '댓글', () => { $('sheetBody').replaceChildren(); $('sheet').showModal(); comments($('sheetBody'), i.v); }),
+    save, iconButton('chat', '댓글', () => { openSheet('댓글'); comments($('sheetBody'), i.v); }),
     iconButton('share', '공유', () => share('https://www.youtube.com/shorts/' + i.v, d.title)),
     iconButton('up', '이전 쇼츠', () => jump(-1)), iconButton('down', '다음 쇼츠', () => jump(1))));
   s.dataset.at = n;
@@ -1055,7 +1275,7 @@ $('find').onsubmit = async e => {
   if (!text) return $('query').focus();
   const found = parseLink(text);
   $('query').blur(); pendingQueue = null;
-  if (!found) return go({ q: text });
+  if (!found) { mind.queries = [{ q: text, at: Date.now() }, ...mind.queries.filter(x => x.q !== text)].slice(0, 40); saveMind(); return go({ q: text }); }
   $('query').value = '';
   if (found.handle) {
     try { const d = await api('channels', { part: 'id', forHandle: found.handle }); if ((d.items || [])[0]) return go({ c: d.items[0].id }); toast('채널을 찾지 못했습니다'); }
@@ -1065,7 +1285,7 @@ $('find').onsubmit = async e => {
   if (Object.keys(found).length && !(found.t && !found.v)) go(found);
   else toast('이 링크에는 영상이 없습니다');
 };
-function openSettings() { $('keySlot').replaceChildren(keyForm()); $('clearHistory').textContent = '시청 기록 지우기'; $('settings').showModal(); }
+function openSettings() { $('keySlot').replaceChildren(keyForm()); $('likeSlot').replaceChildren(interests()); $('clearHistory').textContent = '시청 기록 지우기'; $('settings').showModal(); }
 $('openSettings').onclick = openSettings;
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
 $('csvPick').onclick = () => $('csv').click();
@@ -1086,6 +1306,7 @@ $('csv').onchange = async e => {
 $('clearHistory').onclick = e => {
   if (e.target.textContent !== '정말 지우기') { e.target.textContent = '정말 지우기'; return; }
   lists.recent = []; seenShorts = []; store.set('recent', []); store.set('seenShorts', []); pool = [];
+  taste = {}; shown = {}; mind = { ...mind, muted: [], queries: [] }; delete live.main; delete live.reel; saveTaste(); saveMind(); store.set('shown', {}); store.set('topics', []);
   $('settings').close(); toast('시청 기록을 지웠습니다'); if (view === 'library' || view === 'home') route(true);
 };
 $('autoNext').checked = store.get('auto', true);
