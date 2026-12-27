@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 유튜브 임베드는 출처(referrer) 정보가 없으면 재생을 거부하므로 필요합니다 -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<title>내 영상관</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23103034'/%3E%3Crect x='6' y='20' width='20' height='4' rx='2' fill='%23ffd23f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --page: #eef3f2;
+  --card: #ffffff;
+  --ink: #10272a;
+  --soft: #52696b;
+  --line: #cfdbd9;
+  --stage: #103034;
+  --stage-ink: #e8f1ef;
+  --stage-soft: #a3bab8;
+  --caption: #ffd23f;
+  --focus: #0b7a75;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b1a1c;
+    --card: #132a2d;
+    --ink: #e8f1ef;
+    --soft: #a3bab8;
+    --line: #28464a;
+    --stage: #06100f;
+    --focus: #6fd3cb;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 16px/1.5 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 상단 */
+header {
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+}
+h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.find { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 8px; }
+#openSettings { grid-column: 2; grid-row: 1; margin-right: -12px; }
+.find input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 14px;
+  border: 1.5px solid var(--line); border-radius: 10px; background: var(--card);
+}
+.find input::placeholder, .key-row input::placeholder { color: var(--soft); opacity: 1; }
+.primary {
+  height: 48px; padding: 0 20px; border: 0; border-radius: 10px;
+  background: var(--caption); color: #10272a; font-weight: 700; white-space: nowrap;
+}
+.plain {
+  min-height: 44px; padding: 0 12px; border: 0; background: none;
+  color: var(--soft); font-weight: 600; font-size: 15px; white-space: nowrap;
+}
+.message { margin: 0 16px 12px; color: var(--ink); font-weight: 600; font-size: 15px; }
+.message a { color: inherit; font-weight: 700; }
+
+/* 설정 */
+.settings { margin: 0 16px 16px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.settings h2 { margin: 0 0 4px; font-size: 16px; }
+.settings p { margin: 0 0 12px; font-size: 14px; color: var(--soft); }
+.key-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.key-row input { flex: 1 1 200px; min-width: 0; height: 48px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--page); }
+
+/* 화면 */
+.stage { background: var(--stage); color: var(--stage-ink); position: sticky; top: 0; z-index: 2; }
+.screen { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.empty { position: absolute; inset: 0; display: grid; place-content: end center; padding: 0 20px 10%; text-align: center; }
+/* 자막처럼 보이는 안내 문구 */
+.empty p { margin: 0; color: var(--caption); font-weight: 700; font-size: clamp(16px, 4.4vw, 24px); line-height: 1.4; }
+.now { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 8px 10px 16px; }
+.now-text { min-width: 0; }
+.now-title {
+  margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--caption);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.now-by { margin: 2px 0 0; font-size: 14px; color: var(--stage-soft); }
+.save {
+  flex: none; min-height: 44px; margin-right: 8px; padding: 0 16px; border-radius: 10px;
+  border: 1.5px solid var(--stage-soft); background: none; font-weight: 700; color: var(--stage-ink);
+}
+.save[aria-pressed="true"] { background: var(--stage-ink); border-color: var(--stage-ink); color: #103034; }
+.stage :focus-visible { outline-color: var(--caption); }
+
+/* 목록 */
+.library { padding: 8px 16px calc(32px + env(safe-area-inset-bottom)); }
+.tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 48px; padding: 0; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--soft); font-weight: 700; }
+.tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.auto { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; color: var(--soft); }
+.auto input { width: 20px; height: 20px; accent-color: var(--focus); margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; }
+.pick {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 128px 1fr; gap: 12px; align-items: center;
+  padding: 8px 0; border: 0; background: none; text-align: left; border-radius: 10px;
+}
+.pick img { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--line); display: block; }
+.pick-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 15px; line-height: 1.4; }
+.pick-by { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
+.pick[aria-current="true"] .pick-title { text-decoration: underline; text-decoration-color: var(--caption); text-decoration-thickness: 4px; text-underline-offset: 3px; }
+.remove { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--soft); font-size: 20px; border-radius: 10px; }
+.none { padding: 24px 0; color: var(--soft); }
+@media (hover: hover) {
+  .pick:hover .pick-title { color: var(--focus); }
+  .remove:hover, .plain:hover { color: var(--ink); }
+}
+
+@media (min-width: 900px) {
+  header { grid-template-columns: auto 1fr auto; padding: 16px 24px; gap: 24px; }
+  .find { grid-column: 2; grid-row: 1; max-width: 640px; width: 100%; justify-self: center; }
+  #openSettings { grid-column: 3; }
+  .message, .settings { margin-left: 24px; margin-right: 24px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; padding: 0 24px 24px; align-items: start; }
+  .stage { top: 16px; border-radius: 14px; overflow: hidden; }
+  .screen { max-height: calc(100vh - 180px); width: 100%; }
+  .now-title { font-size: 19px; }
+  .library { padding: 0 0 32px; }
+}
+/* 휴대폰을 가로로 돌리면 목록이 가려지지 않게 고정을 풉니다 */
+@media (max-width: 899px) and (orientation: landscape) { .stage { position: static; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>내 영상관</h1>
+  <form class="find" id="find" role="search">
+    <label class="sr" for="query">유튜브 링크 또는 검색어</label>
+    <input id="query" type="text" placeholder="유튜브 링크 또는 검색어" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+    <button class="primary" type="submit">보기</button>
+  </form>
+  <button class="plain" id="openSettings" type="button" aria-expanded="false" aria-controls="settings">검색 설정</button>
+</header>
+
+<p class="message" id="message" role="status" hidden></p>
+
+<section class="settings" id="settings" hidden>
+  <h2>YouTube API 키</h2>
+  <p>이 페이지 안에서 검색하려면 필요합니다. 키는 이 브라우저에만 저장되고 GitHub에는 올라가지 않습니다. 링크로 볼 때는 없어도 됩니다.</p>
+  <form class="key-row" id="keyForm">
+    <label class="sr" for="apiKey">YouTube API 키</label>
+    <input id="apiKey" type="password" placeholder="API 키 붙여넣기" autocomplete="off">
+    <button class="primary" type="submit">키 저장</button>
+  </form>
+</section>
+
+<main>
+  <section class="stage" aria-label="재생 화면">
+    <div class="screen" id="screen">
+      <div class="empty" id="empty"><p>유튜브 링크를 붙여넣으면<br>여기서 재생됩니다</p></div>
+    </div>
+    <div class="now" id="now" hidden>
+      <div class="now-text">
+        <h2 class="now-title" id="nowTitle"></h2>
+        <p class="now-by" id="nowBy"></p>
+      </div>
+      <button class="save" id="save" type="button" aria-pressed="false">저장</button>
+    </div>
+  </section>
+
+  <section class="library" aria-label="영상 목록">
+    <div class="tabs" id="tabs">
+      <button type="button" data-tab="results" aria-pressed="false" hidden>검색 결과</button>
+      <button type="button" data-tab="saved" aria-pressed="true">저장한 영상</button>
+      <button type="button" data-tab="recent" aria-pressed="false">최근 본 영상</button>
+    </div>
+    <label class="auto" id="auto"><input type="checkbox" id="autoNext"> 끝나면 목록의 다음 영상 재생</label>
+    <ul id="list"></ul>
+    <p class="none" id="none" hidden></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  /* ---------- 저장소 (이 브라우저에만 보관) ---------- */
+  const store = {
+    get(name, fallback) {
+      try { const v = JSON.parse(localStorage.getItem('tube.' + name)); return v === null ? fallback : v; }
+      catch (e) { return fallback; }
+    },
+    set(name, value) {
+      try { localStorage.setItem('tube.' + name, JSON.stringify(value)); } catch (e) { /* 저장 불가 환경 */ }
+    }
+  };
+  const lists = { saved: store.get('saved', []), recent: store.get('recent', []), results: [] };
+  let tab = lists.saved.length || !lists.recent.length ? 'saved' : 'recent';
+  let current = null;   // { v, list, title, by }
+  let queue = [];       // 다음 영상 자동 재생용
+
+  const keyOf = i => (i.v || '') + '|' + (i.list || '');
+  const same = (a, b) => !!a && !!b && keyOf(a) === keyOf(b);
+
+  /* ---------- 유튜브 주소 해석 ---------- */
+  function parseTime(t) {
+    if (!t) return 0;
+    if (/^\d+s?$/.test(t)) return parseInt(t, 10);
+    const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+    return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+  }
+  function parseLink(text) {
+    const m = text.match(/(?:https?:\/\/)?(?:[a-z]+\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S*/i);
+    if (!m) return null;
+    let url;
+    try { url = new URL(/^https?:/i.test(m[0]) ? m[0] : 'https://' + m[0]); } catch (e) { return null; }
+    const parts = url.pathname.split('/').filter(Boolean);
+    let v = '';
+    if (/youtu\.be$/i.test(url.hostname)) v = parts[0] || '';
+    else if (['shorts', 'live', 'embed', 'v'].includes(parts[0])) v = parts[1] || '';
+    else v = url.searchParams.get('v') || '';
+    if (!/^[\w-]{11}$/.test(v)) v = '';
+    let list = url.searchParams.get('list') || '';
+    // 자동 믹스(RD)와 개인 목록(WL, LL)은 외부 재생이 안 되므로 영상만 재생
+    if (!/^[\w-]+$/.test(list) || /^(RD|WL$|LL$)/.test(list)) list = '';
+    return { v, list, start: parseTime(url.searchParams.get('t') || url.searchParams.get('start')) };
+  }
+
+  /* ---------- 플레이어 ---------- */
+  let apiPromise, player = null, playerReady = false, playerHasList = false, turn = 0;
+  function loadApi() {
+    if (!apiPromise) apiPromise = new Promise((resolve, reject) => {
+      if (window.YT && YT.Player) return resolve();
+      window.onYouTubeIframeAPIReady = resolve;
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { apiPromise = null; s.remove(); reject(new Error('api')); };
+      document.head.append(s);
+    });
+    return apiPromise;
+  }
+
+  async function play(item, from) {
+    const mine = ++turn;
+    say('');
+    if (location.protocol === 'file:') {
+      say('파일을 직접 열면 유튜브가 재생을 막습니다. GitHub Pages에 올린 주소로 열어 주세요.');
+      return;
+    }
+    current = { v: item.v || '', list: item.list || '', title: item.title || '', by: item.by || '' };
+    queue = from ? from.map(i => ({ ...i })) : [];
+    if (current.v) remember();
+    showNow(); render(); syncAddress();
+    window.scrollTo({ top: 0 });
+
+    try { await loadApi(); }
+    catch (e) { if (mine === turn) say('유튜브에 연결하지 못했습니다. 인터넷 연결이나 광고 차단 설정을 확인해 주세요.'); return; }
+    if (mine !== turn) return;
+
+    if (player && playerReady && !current.list && !playerHasList) {
+      player.loadVideoById({ videoId: current.v, startSeconds: item.start || 0 });
+      return;
+    }
+    if (player) { try { player.destroy(); } catch (e) {} }
+    playerReady = false;
+    playerHasList = !!current.list;
+    $('screen').querySelectorAll('iframe, .mount').forEach(n => n.remove());
+    $('empty').hidden = true;
+    const mount = document.createElement('div');
+    mount.className = 'mount';
+    $('screen').append(mount);
+    const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: 'ko', origin: location.origin };
+    if (item.start) vars.start = item.start;
+    if (current.list) { vars.listType = 'playlist'; vars.list = current.list; }
+    const options = {
+      width: '100%', height: '100%', host: 'https://www.youtube-nocookie.com', playerVars: vars,
+      events: {
+        onReady: () => { if (mine === turn || !playerHasList) { playerReady = true; readDetails(); } },
+        onStateChange: e => {
+          if (e.data === YT.PlayerState.ENDED) next();
+          else if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) readDetails();
+        },
+        onError: e => say(errorText(e.data), true)
+      }
+    };
+    if (current.v) options.videoId = current.v;
+    player = new YT.Player(mount, options);
+  }
+
+  function errorText(code) {
+    if (code === 100) return '삭제되었거나 비공개인 영상입니다.';
+    if (code === 101 || code === 150) return '업로더가 다른 사이트에서의 재생을 막아 둔 영상입니다.';
+    if (code === 153) return '유튜브가 이 페이지의 주소를 확인하지 못했습니다. GitHub Pages 주소로 열어 주세요.';
+    if (code === 2) return '영상 주소가 올바르지 않습니다. 링크를 다시 복사해 주세요.';
+    return '영상을 재생하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+
+  // 제목과 채널 이름은 플레이어에서 읽어 옵니다
+  function readDetails() {
+    if (!player || !current || !player.getVideoData) return;
+    const d = player.getVideoData() || {};
+    if (!d.video_id) return;
+    if (d.video_id !== current.v) {
+      if (!current.list) return;            // 이전 영상의 늦은 응답
+      current = { v: d.video_id, list: current.list, title: '', by: '' };
+    }
+    if (d.title) current.title = d.title;
+    if (d.author) current.by = d.author;
+    const s = lists.saved.find(i => same(i, current));
+    if (s) { s.title = current.title || s.title; s.by = current.by || s.by; store.set('saved', lists.saved); }
+    remember(); showNow(); render(); syncAddress();
+  }
+
+  function next() {
+    if (!$('autoNext').checked || !current || current.list) return;
+    const at = queue.findIndex(i => same(i, current));
+    if (at >= 0 && queue[at + 1]) play(queue[at + 1], queue);
+  }
+
+  /* ---------- 화면 갱신 ---------- */
+  function remember() {
+    lists.recent = [{ ...current }, ...lists.recent.filter(i => !same(i, current))].slice(0, 50);
+    store.set('recent', lists.recent);
+  }
+  function showNow() {
+    $('now').hidden = !current;
+    if (!current) return;
+    $('nowTitle').textContent = current.title || (current.list ? '재생목록' : '유튜브 영상');
+    $('nowBy').textContent = current.by;
+    const on = lists.saved.some(i => same(i, current));
+    $('save').textContent = on ? '저장됨' : '저장';
+    $('save').setAttribute('aria-pressed', on);
+    $('save').disabled = !current.v;
+    document.title = current.title ? current.title + ' - 내 영상관' : '내 영상관';
+  }
+  function syncAddress() {
+    const p = new URLSearchParams();
+    if (current.v) p.set('v', current.v);
+    if (current.list) p.set('list', current.list);
+    try { history.replaceState(null, '', location.pathname + '?' + p); } catch (e) {}
+  }
+  function say(text, withLink) {
+    const m = $('message');
+    m.textContent = text;
+    m.hidden = !text;
+    if (text && withLink && current && current.v) {
+      m.append(' ', link('https://www.youtube.com/watch?v=' + current.v, '유튜브에서 보기'));
+    }
+  }
+  function link(href, text) {
+    const a = document.createElement('a');
+    a.href = href; a.textContent = text; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }
+  function render() {
+    document.querySelectorAll('#tabs button').forEach(b => {
+      if (b.dataset.tab === 'results') b.hidden = !lists.results.length;
+      b.setAttribute('aria-pressed', b.dataset.tab === tab);
+    });
+    const items = lists[tab];
+    $('list').replaceChildren(...items.map(item => {
+      const li = document.createElement('li');
+      const pick = document.createElement('button');
+      pick.type = 'button'; pick.className = 'pick';
+      if (same(item, current)) pick.setAttribute('aria-current', 'true');
+      const img = document.createElement('img');
+      img.alt = ''; img.loading = 'lazy'; img.width = 128; img.height = 72;
+      img.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(item.v) + '/mqdefault.jpg';
+      const box = document.createElement('span');
+      const title = document.createElement('span');
+      title.className = 'pick-title'; title.textContent = item.title || '유튜브 영상';
+      const by = document.createElement('span');
+      by.className = 'pick-by'; by.textContent = [item.by, item.list ? '재생목록' : ''].filter(Boolean).join(', ');
+      box.append(title, by);
+      pick.append(img, box);
+      pick.onclick = () => play(item, items);
+      li.append(pick);
+      if (tab !== 'results') {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'remove'; x.textContent = '×';
+        x.setAttribute('aria-label', (item.title || '영상') + ' 목록에서 빼기');
+        x.onclick = () => {
+          lists[tab] = lists[tab].filter(i => !same(i, item));
+          store.set(tab, lists[tab]); render(); showNow();
+        };
+        li.append(x);
+      }
+      return li;
+    }));
+    $('auto').hidden = !items.length;
+    $('none').hidden = items.length > 0;
+    $('none').textContent = tab === 'saved'
+      ? '재생 중인 영상 아래의 저장 버튼을 누르면 여기에 모입니다.'
+      : '아직 본 영상이 없습니다.';
+  }
+
+  /* ---------- 검색 ---------- */
+  const plainText = s => new DOMParser().parseFromString(s || '', 'text/html').documentElement.textContent;
+  let searchTurn = 0;
+  async function search(q) {
+    const key = store.get('key', '');
+    if (!key) {
+      say('이 페이지에서 검색하려면 검색 설정에 API 키를 넣어 주세요. 또는 영상 링크를 복사해 붙여넣으세요. ');
+      $('message').append(link('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '유튜브에서 검색'));
+      return;
+    }
+    const mine = ++searchTurn;
+    say('검색 중');
+    try {
+      const p = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '25', q, key });
+      const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + p);
+      const data = await r.json();
+      if (mine !== searchTurn) return;
+      if (!r.ok) {
+        const reason = (((data.error || {}).errors || [])[0] || {}).reason || '';
+        say(/quota|rateLimit/i.test(reason) ? '오늘 쓸 수 있는 검색 횟수를 다 썼습니다. 링크로는 계속 볼 수 있습니다.'
+          : 'API 키로 검색하지 못했습니다. 키가 맞는지, YouTube Data API v3가 켜져 있는지, 이 사이트 주소가 허용되어 있는지 확인해 주세요.');
+        return;
+      }
+      lists.results = (data.items || []).filter(i => i.id && i.id.videoId).map(i => ({
+        v: i.id.videoId, list: '', title: plainText(i.snippet.title), by: plainText(i.snippet.channelTitle)
+      }));
+      if (!lists.results.length) { if (tab === 'results') tab = 'saved'; render(); say('검색 결과가 없습니다. 다른 검색어로 찾아보세요.'); return; }
+      tab = 'results'; say(''); render();
+    } catch (e) {
+      if (mine === searchTurn) say('검색하지 못했습니다. 인터넷 연결을 확인해 주세요.');
+    }
+  }
+
+  /* ---------- 입력 처리 ---------- */
+  $('find').onsubmit = e => {
+    e.preventDefault();
+    const text = $('query').value.trim();
+    if (!text) { $('query').focus(); return; }
+    const found = parseLink(text);
+    if (found && (found.v || found.list)) { $('query').value = ''; $('query').blur(); play(found); }
+    else if (found) say('이 링크에는 영상이 없습니다. 영상이나 재생목록 링크를 붙여넣어 주세요.');
+    else { $('query').blur(); search(text); }
+  };
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } };
+  $('save').onclick = () => {
+    if (!current || !current.v) return;
+    const on = lists.saved.some(i => same(i, current));
+    lists.saved = on ? lists.saved.filter(i => !same(i, current)) : [{ ...current }, ...lists.saved];
+    store.set('saved', lists.saved); showNow(); render();
+  };
+  $('autoNext').checked = store.get('auto', true);
+  $('autoNext').onchange = e => store.set('auto', e.target.checked);
+  $('openSettings').onclick = () => {
+    const open = $('settings').hidden;
+    $('settings').hidden = !open;
+    $('openSettings').setAttribute('aria-expanded', open);
+    if (open) { $('apiKey').value = store.get('key', ''); $('apiKey').focus(); }
+  };
+  $('keyForm').onsubmit = e => {
+    e.preventDefault();
+    const key = $('apiKey').value.trim();
+    store.set('key', key);
+    $('settings').hidden = true;
+    $('openSettings').setAttribute('aria-expanded', 'false');
+    say(key ? '키를 저장했습니다. 이제 검색어로 찾을 수 있습니다.' : '키를 지웠습니다.');
+  };
+
+  /* ---------- 시작: 주소에 ?v= 가 있으면 바로 재생 ---------- */
+  render();
+  const q = new URLSearchParams(location.search);
+  const v = q.get('v') || '', list = q.get('list') || '';
+  const first = { v: /^[\w-]{11}$/.test(v) ? v : '', list: /^[\w-]+$/.test(list) ? list : '' };
+  if (first.v || first.list) play(lists.saved.concat(lists.recent).find(i => same(i, first)) || first);
+})();
+</script>
+</body>
+</html>
