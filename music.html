@@ -183,7 +183,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 /* ================= 보관 =================  곡: { id: 'y:영상' | 'a:Audius곡' | 'f:내파일', title, by, img, dur, link } */
 const lib = { likes: [], recent: [], lists: [], ...read('music.lib', {}) };
 const saveLib = () => write('music.lib', lib);
-const slim = s => ({ id: s.id, title: s.title, by: s.by, img: s.img || '', dur: s.dur || 0, link: s.link || '', genre: s.genre || '', ch: s.ch || '' });
+const slim = s => ({ id: s.id, title: s.title, by: s.by, img: s.img || '', dur: s.dur || 0, link: s.link || '', genre: s.genre || '', ch: s.ch || '', src: s.src || '' });
 const liked = s => lib.likes.some(x => x.id === s.id);
 function like(s) { const on = liked(s); lib.likes = on ? lib.likes.filter(x => x.id !== s.id) : [slim(s), ...lib.likes]; saveLib(); toast(on ? '좋아요를 취소했습니다' : '좋아요한 곡에 넣었습니다'); refreshMarks(); }
 
@@ -245,6 +245,41 @@ const open_ = t => t.is_streamable !== false && !t.is_stream_gated && !t.is_dele
 const trending = async genre => ((await audius('tracks/trending', { limit: 40, ...(genre && { genre }) })).data || []).filter(open_).map(fromAudius);
 const findFree = async q => ((await audius('tracks/search', { query: q, limit: 40 })).data || []).filter(open_).map(fromAudius);
 
+/* Apple Music: 가입 없이 30초 미리듣기, 구독자는 Apple 플레이어로 전체 듣기 */
+let calls = 0;
+function apple(path, params) {                   // 아이튠즈 검색은 JSONP로 받습니다
+  const id = path + '?' + new URLSearchParams({ country: 'KR', ...params }), hit = cache.get(id);
+  if (hit) return Promise.resolve(hit);
+  return new Promise((ok, no) => {
+    const cb = 'itunes' + (++calls), tag = el('script', { src: 'https://itunes.apple.com/' + id + '&callback=' + cb });
+    const end = f => { clearTimeout(timer); delete window[cb]; tag.remove(); f(); }, timer = setTimeout(() => end(() => no(new Fail('network'))), 12000);
+    window[cb] = d => end(() => { cache.set(id, d); ok(d); });
+    tag.onerror = () => end(() => no(new Fail('network')));
+    document.head.append(tag);
+  });
+}
+const fromApple = t => ({ id: 'm:' + t.trackId, title: t.trackName, by: t.artistName, img: (t.artworkUrl100 || '').replace('100x100', '400x400'), dur: 30, src: t.previewUrl, link: (t.trackViewUrl || '').replace(/&uo=\d+/, '') });
+const playable = d => (d.results || []).filter(t => t.trackId && t.previewUrl).map(fromApple);
+const findApple = async q => playable(await apple('search', { media: 'music', entity: 'song', limit: 50, term: q }));
+async function appleChart() {
+  const d = await get('https://rss.marketingtools.apple.com/api/v2/kr/music/most-played/50/songs.json', 180), ids = d.feed.results.map(x => x.id);
+  const got = new Map(playable(await apple('lookup', { id: ids.join(',') })).map(x => [x.id.slice(2), x]));
+  return ids.map(i => got.get(i)).filter(Boolean);
+}
+/* 라디오: 방송국이 직접 공개한 주소만 넣었습니다 */
+const RADIO = [
+  ['popasia', 'SBS PopAsia', '호주 공영방송, 케이팝과 아시아 팝', 'https://sbs-ice.streamguys1.com/sbs-popasia-sbs-web', 'https://www.sbs.com.au/popasia/'],
+  ['onlykpop', 'Only Hits K-Pop', '케이팝 히트곡', 'https://kpop.onlyhit.us/play', 'https://onlyhit.us/'],
+  ['rp', 'Radio Paradise', '록, 팝, 월드뮤직', 'https://stream.radioparadise.com/mp3-192', 'https://radioparadise.com/'],
+  ['rpmellow', 'Radio Paradise Mellow', '편안한 팝과 어쿠스틱', 'https://stream.radioparadise.com/mellow-192', 'https://radioparadise.com/'],
+  ['indiepop', 'SomaFM Indie Pop Rocks', '인디 팝', 'https://ice1.somafm.com/indiepop-128-mp3', 'https://somafm.com/indiepop/'],
+  ['groove', 'SomaFM Groove Salad', '공부할 때 좋은 칠아웃', 'https://ice1.somafm.com/groovesalad-128-mp3', 'https://somafm.com/groovesalad/'],
+  ['fip', 'FIP', '프랑스 공영방송, 여러 장르', 'https://icecast.radiofrance.fr/fip-midfi.mp3', 'https://www.radiofrance.fr/fip'],
+  ['fipjazz', 'FIP Jazz', '재즈', 'https://icecast.radiofrance.fr/fipjazz-midfi.mp3', 'https://www.radiofrance.fr/fip'],
+  ['classic', 'France Musique', '클래식', 'https://icecast.radiofrance.fr/francemusique-midfi.mp3', 'https://www.radiofrance.fr/francemusique'],
+  ['kexp', 'KEXP', '시애틀, 얼터너티브와 록', 'https://kexp.streamguys1.com/kexp160.aac', 'https://www.kexp.org/']
+].map(([k, title, by, src, link]) => ({ id: 'r:' + k, title, by, img: '', dur: 0, src, link }));
+
 /* ================= 재생 ================= */
 const audio = $('audio');
 const P = { list: [], order: [], at: -1, song: null, playing: false, shuffle: read('music.shuffle', false), repeat: read('music.repeat', 'off'), fails: 0, turn: 0 };
@@ -296,7 +331,9 @@ async function start() {
         const f = await files('readonly', s => s.get(song.id)); if (mine !== P.turn) return;
         if (!f) throw new Fail('none');
         audio.src = fileUrl = URL.createObjectURL(f.blob);
-      } else audio.src = 'https://api.audius.co/v1/tracks/' + encodeURIComponent(id) + '/stream?app_name=' + APP;
+      } else if (kind() === 'r') { const now = RADIO.find(x => x.id === song.id); if (!now) throw new Fail('none'); audio.src = now.src; }
+      else if (kind() === 'm') audio.src = song.src;
+      else audio.src = 'https://api.audius.co/v1/tracks/' + encodeURIComponent(id) + '/stream?app_name=' + APP;
       await audio.play();
     }
   } catch (e) {
@@ -313,6 +350,7 @@ function broken() {
 function toggle() {
   if (!P.song) { if (lib.recent.length) playList(lib.recent); return; }
   if (kind() === 'y') { if (!ytReady) return; const on = ytp.getPlayerState() === 1; on ? ytp.pauseVideo() : ytp.playVideo(); P.playing = !on; paint(); }
+  else if (audio.paused && kind() === 'r') start();   // 생방송은 지금 나오는 부분부터
   else if (audio.paused) audio.play().catch(() => start()); else audio.pause();
 }
 const time = () => kind() === 'y' ? (ytReady && ytp.getCurrentTime ? [ytp.getCurrentTime() || 0, ytp.getDuration() || P.song.dur] : [0, P.song.dur]) : P.song ? [audio.currentTime || 0, isFinite(audio.duration) && audio.duration ? audio.duration : P.song.dur] : [0, 0];
@@ -333,6 +371,7 @@ async function more() {                           // 목록이 끝나면 비슷�
   const s = P.song, have = new Set(P.list.map(x => x.id)); let add = [];
   try {
     if (kind() === 'a') add = await trending(s.genre);
+    else if (kind() === 'm') add = await appleChart();
     else if (kind() === 'y') { const own = s.ch ? await ytList2(s.ch) : []; add = [...own.slice(0, 6), ...await chart()]; }
   } catch (e) {}
   add = add.filter(x => !have.has(x.id) && x.dur < 900).slice(0, 15);
@@ -356,7 +395,7 @@ const art = (s, cls = 'art') => { const blank = () => el('span', { className: cl
 function likeBtn(s) { const b = iconBtn('heart', '좋아요: ' + s.title, () => like(s), 'like'); b.dataset.like = s.id; b.setAttribute('aria-pressed', liked(s)); return b; }
 function row(s, songs, i, ctx = {}) {
   const li = el('li', { className: 'row' }, el('button', { type: 'button', className: 'hit', onclick: () => ctx.jump ? ctx.jump(i) : playList(songs, i) }, art(s), el('span', {}, el('b', { textContent: s.title }), el('small', { textContent: s.by }))),
-    s.dur ? el('time', { textContent: clock(s.dur) }) : null, likeBtn(s), iconBtn('dots', s.title + ' 더 보기', () => menu(s, ctx)));
+    s.id[0] === 'r' ? el('time', { textContent: '생방송' }) : s.id[0] === 'm' ? el('time', { textContent: '30초' }) : s.dur ? el('time', { textContent: clock(s.dur) }) : null, likeBtn(s), iconBtn('dots', s.title + ' 더 보기', () => menu(s, ctx)));
   li.dataset.id = s.id; if (P.song && P.song.id === s.id) li.classList.add('on');
   return li;
 }
@@ -369,7 +408,7 @@ function keyNote() {
   const input = el('input', { className: 'field', type: 'password', placeholder: 'API 키 붙여넣기', autocomplete: 'off' }); input.setAttribute('aria-label', 'YouTube API 키');
   const form = el('form', {}, input, el('button', { className: 'main', type: 'submit', textContent: '키 저장' }));
   form.onsubmit = e => { e.preventDefault(); if (!input.value.trim()) return input.focus(); write('tube.key', input.value.trim()); toast('키를 저장했습니다'); go(view, arg); };
-  return el('div', { className: 'note' }, el('h3', { textContent: '가요와 팝을 들으려면 YouTube API 키가 필요합니다' }), el('p', {}, 'my-tube에서 쓰는 키와 같습니다. 이 브라우저의 my-tube에 저장했다면 자동으로 쓰입니다. ', el('a', { href: './', textContent: '키 만드는 방법' })), form);
+  return el('div', { className: 'note' }, el('h3', { textContent: '유튜브에서 찾으려면 YouTube API 키가 필요합니다' }), el('p', {}, 'my-tube에서 쓰는 키와 같습니다. 이 브라우저의 my-tube에 저장했다면 자동으로 쓰입니다. ', el('a', { href: './', textContent: '키 만드는 방법' })), form);
 }
 const problem = e => e.kind === 'nokey' ? keyNote() : e.kind === 'quota' ? state('오늘 유튜브 사용량을 다 썼습니다', '한국 시간으로 오후 4시나 5시에 다시 채워집니다. 무료 음악과 내 파일은 계속 들을 수 있습니다.') : e.kind === 'key' ? state('API 키가 거부되었습니다', 'my-tube 설정에서 키와 웹사이트 제한을 확인해 주세요.') : e.kind === 'none' ? state('찾을 수 없습니다', '삭제되었거나 비공개인 목록입니다.') : (e.kind || console.error(e), state('불러오지 못했습니다', '인터넷 연결을 확인하고 다시 시도해 주세요.'));
 function fill(box, job, make, empty = '곡이 없습니다') {
@@ -377,17 +416,25 @@ function fill(box, job, make, empty = '곡이 없습니다') {
   return job.then(s => { if (box.turn === mine) box.replaceChildren(s.length ? make(s) : state(empty, '')); }, e => { if (box.turn === mine) box.replaceChildren(problem(e)); });
 }
 function refreshMarks() { document.querySelectorAll('[data-like]').forEach(b => b.setAttribute('aria-pressed', lib.likes.some(x => x.id === b.dataset.like))); }
-function sheet(title, ...body) { $('sheetTitle').textContent = title; $('sheetBody').replaceChildren(...body); if (!$('sheet').open) $('sheet').showModal(); }
+function sheet(title, ...body) { $('sheetTitle').textContent = title; $('sheetBody').replaceChildren(...body.filter(Boolean)); if (!$('sheet').open) $('sheet').showModal(); }
 const closeSheet = () => $('sheet').close();
+$('sheet').addEventListener('close', () => $('sheetBody').querySelectorAll('iframe').forEach(f => f.remove()));
 $('sheetClose').onclick = closeSheet; $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
 const opt = (text, onclick) => el('button', { type: 'button', className: 'opt', textContent: text, onclick });
+function fullSong(s) {                            // Apple Music 구독자는 여기서 로그인해 전체를 듣습니다
+  if (P.playing) toggle();
+  const f = el('iframe', { src: s.link.replace('https://music.apple.com', 'https://embed.music.apple.com'), title: s.title + ' - Apple Music', height: '175', style: 'width:100%;border:0;border-radius:12px;margin:6px 0 10px' });
+  f.setAttribute('allow', 'autoplay *; encrypted-media *; fullscreen *; clipboard-write');
+  sheet('전체 듣기', el('p', { className: 'hint', textContent: 'Apple Music 구독자라면 아래에서 로그인하거나 앱에서 열어 전체를 들을 수 있습니다.' }), f, el('a', { className: 'opt', href: s.link, target: '_blank', rel: 'noopener', textContent: 'Apple Music 앱에서 열기' }));
+}
 function menu(s, ctx) {
   sheet(s.title,
+    s.id[0] === 'm' && /^https:\/\/music\.apple\.com\//.test(s.link) && opt('전체 듣기 (Apple Music 구독)', () => fullSong(s)),
     opt('다음에 재생', () => { closeSheet(); if (!P.song) return playList([s]); P.list.push(slim(s)); P.order.splice(P.at + 1, 0, P.list.length - 1); queue(); toast('다음 곡으로 넣었습니다'); }),
     opt('재생목록에 추가', () => choose(s)),
     ctx.list && opt('이 재생목록에서 빼기', () => { ctx.list.songs = ctx.list.songs.filter(x => x.id !== s.id); saveLib(); closeSheet(); go('list', ctx.list.id); }),
     s.id[0] === 'f' && ctx.files && opt('이 브라우저에서 파일 지우기', async () => { await files('readwrite', t => t.delete(s.id)); lib.likes = lib.likes.filter(x => x.id !== s.id); lib.recent = lib.recent.filter(x => x.id !== s.id); lib.lists.forEach(l => { l.songs = l.songs.filter(x => x.id !== s.id); }); saveLib(); closeSheet(); go('files'); }),
-    /^https:\/\//.test(s.link || '') && el('a', { className: 'opt', href: s.link, target: '_blank', rel: 'noopener', textContent: s.id[0] === 'y' ? '유튜브에서 열기' : 'Audius에서 아티스트 보기' }));
+    /^https:\/\//.test(s.link || '') && el('a', { className: 'opt', href: s.link, target: '_blank', rel: 'noopener', textContent: { y: '유튜브에서 열기', a: 'Audius에서 아티스트 보기', m: 'Apple Music에서 열기', r: '방송국 사이트 열기' }[s.id[0]] }));
 }
 function nameForm(value, label, done) {
   const input = el('input', { className: 'field', value, maxLength: 40, placeholder: '재생목록 이름' }); input.setAttribute('aria-label', '재생목록 이름');
@@ -416,26 +463,28 @@ const navLists = () => $('navLists').replaceChildren(el('button', { type: 'butto
 function home() {
   if (lib.recent.length) page.append(section('이어서 듣기', covers(lib.recent.slice(0, 15))));
   const pop = el('div'), free = el('div');
-  page.append(section('지금 인기 있는 음악', pop));
-  fill(pop, chart(), s => el('div', {}, covers(s.slice(0, 12)), rows(s.slice(12, 24))), '지금은 인기 차트를 받을 수 없습니다');
+  page.append(section('라디오', el('p', { className: 'hint', textContent: '가입과 키 없이 계속 나오는 생방송입니다.' }), el('div', { className: 'grid2' }, RADIO.map((s, i) => el('button', { type: 'button', className: 'box', onclick: () => playList(RADIO, i, false) }, art(s), el('span', {}, s.title, el('small', { textContent: s.by })))))));
+  page.append(section('한국 인기곡', el('p', { className: 'hint', textContent: 'Apple Music 차트입니다. 30초 미리듣기가 나오고, 구독자는 점 세 개에서 전체를 들을 수 있습니다.' }), pop));
+  fill(pop, appleChart(), s => el('div', {}, covers(s.slice(0, 12)), rows(s.slice(12, 24))), '지금은 인기 차트를 받을 수 없습니다');
   const load = g => fill(free, trending(g), s => rows(s.slice(0, 20)), '이 장르의 곡이 없습니다');
   page.append(section('무료 음악', el('p', { className: 'hint', textContent: '인디 아티스트가 Audius에 공개한 곡입니다. 키 없이 바로 들을 수 있습니다.' }),
     chips([['', '전체'], ['Pop', '팝'], ['Lo-Fi', '로파이'], ['Hip-Hop/Rap', '힙합'], ['R&B/Soul', 'R&B'], ['Electronic', '일렉트로닉'], ['Rock', '록'], ['Jazz', '재즈'], ['Ambient', '앰비언트']], '', load), free));
   load('');
 }
 function search() {
-  source = source || (ytKey() ? 'y' : 'a');
-  const input = el('input', { className: 'field', type: 'search', placeholder: '곡, 가수, 유튜브 재생목록 링크', value: words, autocomplete: 'off', enterKeyHint: 'search' }); input.setAttribute('aria-label', '노래 검색');
+  source = source || 'm';
+  const input = el('input', { className: 'field', type: 'search', placeholder: '곡이나 가수', value: words, autocomplete: 'off', enterKeyHint: 'search' }); input.setAttribute('aria-label', '노래 검색');
   const box = el('div'), form = el('form', { className: 'acts', style: 'flex-wrap:nowrap' }, input, el('button', { className: 'main', type: 'submit', textContent: '찾기' }));
   const run = () => {
-    words = input.value.trim(); if (!words) return box.replaceChildren(state('듣고 싶은 곡을 찾아보세요', '유튜브 재생목록 링크를 넣으면 통째로 가져올 수 있습니다.'));
+    words = input.value.trim(); if (!words) return box.replaceChildren(state('듣고 싶은 곡을 찾아보세요', '가요와 팝은 30초 미리듣기, 무료 전곡은 처음부터 끝까지 나옵니다.'));
     const link = /(?:youtube\.com|youtu\.be)\//i.test(words), list = link && (words.match(/[?&]list=([\w-]+)/) || [])[1], one = link && (words.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
     if (list && !/^(RD|WL$|LL$)/.test(list)) return fill(box, ytList(list), s => el('div', {}, el('p', { className: 'hint', textContent: '재생목록에서 ' + s.length + '곡을 찾았습니다.' }), nameForm('', '내 재생목록으로 저장', n => { const l = newList(n, s); toast(s.length + '곡을 저장했습니다'); go('list', l.id); }), rows(s)));
     if (one) return fill(box, ytSongs([one]), rows, '재생할 수 없는 영상입니다');
-    fill(box, source === 'y' ? findYt(words) : source === 'a' ? findFree(words) : myFiles().then(f => f.filter(s => (s.title + ' ' + s.by).toLowerCase().includes(words.toLowerCase()))), rows, '검색 결과가 없습니다');
+    const has = s => (s.title + ' ' + s.by).toLowerCase().includes(words.toLowerCase());
+    fill(box, source === 'm' ? findApple(words) : source === 'r' ? Promise.resolve(RADIO.filter(has)) : source === 'y' ? findYt(words) : source === 'a' ? findFree(words) : myFiles().then(f => f.filter(has)), rows, '검색 결과가 없습니다');
   };
   form.onsubmit = e => { e.preventDefault(); input.blur(); run(); };
-  page.append(el('h2', { textContent: '검색' }), form, chips([['y', '유튜브 음악'], ['a', '무료 음악'], ['f', '내 파일']], source, id => { source = id; run(); }), box);
+  page.append(el('h2', { textContent: '검색' }), form, chips([['m', '가요, 팝'], ['a', '무료 전곡'], ['r', '라디오'], ['f', '내 파일'], ['y', '유튜브']], source, id => { source = id; run(); }), box);
   run();
 }
 function library() {
