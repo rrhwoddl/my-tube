@@ -245,10 +245,10 @@ const open_ = t => t.is_streamable !== false && !t.is_stream_gated && !t.is_dele
 const trending = async genre => ((await audius('tracks/trending', { limit: 40, ...(genre && { genre }) })).data || []).filter(open_).map(fromAudius);
 const findFree = async q => ((await audius('tracks/search', { query: q, limit: 40 })).data || []).filter(open_).map(fromAudius);
 
-/* Apple Music: 가입 없이 30초 미리듣기, 구독자는 Apple 플레이어로 전체 듣기 */
+/* Apple Music (한국 스토어는 곡 검색이 비어 있어 미국, 일본 스토어에서 찾습니다): 가입 없이 30초 미리듣기, 구독자는 Apple 플레이어로 전체 듣기 */
 let calls = 0;
 function apple(path, params) {                   // 아이튠즈 검색은 JSONP로 받습니다
-  const id = path + '?' + new URLSearchParams({ country: 'KR', ...params }), hit = cache.get(id);
+  const id = path + '?' + new URLSearchParams({ country: 'US', ...params }), hit = cache.get(id);
   if (hit) return Promise.resolve(hit);
   return new Promise((ok, no) => {
     const cb = 'itunes' + (++calls), tag = el('script', { src: 'https://itunes.apple.com/' + id + '&callback=' + cb });
@@ -258,9 +258,12 @@ function apple(path, params) {                   // 아이튠즈 검색은 JSONP
     document.head.append(tag);
   });
 }
-const fromApple = t => ({ id: 'm:' + t.trackId, title: t.trackName, by: t.artistName, img: (t.artworkUrl100 || '').replace('100x100', '400x400'), dur: 30, src: t.previewUrl, link: (t.trackViewUrl || '').replace(/&uo=\d+/, '') });
+const fromApple = t => ({ id: 'm:' + t.trackId, title: t.trackName, by: t.artistName, img: (t.artworkUrl100 || '').replace('100x100', '400x400'), dur: 30, src: t.previewUrl, link: (t.trackViewUrl || '').replace(/&uo=\d+/, '').replace(/apple\.com\/(us|jp)\//, 'apple.com/kr/') });
 const playable = d => (d.results || []).filter(t => t.trackId && t.previewUrl).map(fromApple);
-const findApple = async q => playable(await apple('search', { media: 'music', entity: 'song', limit: 50, term: q }));
+async function findApple(q) {
+  const ask = country => apple('search', { country, media: 'music', entity: 'song', limit: 50, term: q }).then(playable), us = await ask('US');
+  return us.length ? us : ask('JP');
+}
 // Apple 차트는 다른 웹페이지에서 읽을 수 없어, 장르 검색 결과를 가수별로 두 곡까지 섞어 보여 줍니다
 async function appleGenre(genre) {
   const all = playable(await apple('search', { media: 'music', entity: 'song', attribute: 'genreIndex', limit: 200, term: genre })), n = {};
@@ -467,7 +470,7 @@ function home() {
   page.append(section('라디오', el('p', { className: 'hint', textContent: '가입과 키 없이 계속 나오는 생방송입니다.' }), el('div', { className: 'grid2' }, RADIO.map((s, i) => el('button', { type: 'button', className: 'box', onclick: () => playList(RADIO, i, false) }, art(s), el('span', {}, s.title, el('small', { textContent: s.by })))))));
   const pick = g => fill(pop, appleGenre(g), s => el('div', {}, covers(s.slice(0, 12)), rows(s.slice(12, 20))), '이 장르의 곡이 없습니다');
   page.append(section('가요와 팝', el('p', { className: 'hint', textContent: 'Apple Music의 30초 미리듣기입니다. 구독자는 점 세 개에서 전체를 들을 수 있습니다.' }),
-    chips([['K-Pop', '케이팝'], ['발라드', '발라드'], ['힙합', '힙합'], ['R&B', 'R&B'], ['인디', '인디'], ['트로트', '트로트'], ['OST', 'OST'], ['팝', '팝'], ['J-Pop', 'J-Pop']], 'K-Pop', pick), pop));
+    chips([['K-Pop', '케이팝'], ['Pop', '팝'], ['Hip-Hop/Rap', '힙합'], ['R&B/Soul', 'R&B'], ['J-Pop', 'J-Pop'], ['Dance', '댄스'], ['Rock', '록'], ['Jazz', '재즈'], ['Classical', '클래식'], ['Soundtrack', 'OST']], 'K-Pop', pick), pop));
   pick('K-Pop');
   const load = g => fill(free, trending(g), s => rows(s.slice(0, 20)), '이 장르의 곡이 없습니다');
   page.append(section('무료 음악', el('p', { className: 'hint', textContent: '인디 아티스트가 Audius에 공개한 곡입니다. 키 없이 바로 들을 수 있습니다.' }),
