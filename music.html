@@ -261,10 +261,11 @@ function apple(path, params) {                   // 아이튠즈 검색은 JSONP
 const fromApple = t => ({ id: 'm:' + t.trackId, title: t.trackName, by: t.artistName, img: (t.artworkUrl100 || '').replace('100x100', '400x400'), dur: 30, src: t.previewUrl, link: (t.trackViewUrl || '').replace(/&uo=\d+/, '') });
 const playable = d => (d.results || []).filter(t => t.trackId && t.previewUrl).map(fromApple);
 const findApple = async q => playable(await apple('search', { media: 'music', entity: 'song', limit: 50, term: q }));
-async function appleChart() {
-  const d = await get('https://rss.marketingtools.apple.com/api/v2/kr/music/most-played/50/songs.json', 180), ids = d.feed.results.map(x => x.id);
-  const got = new Map(playable(await apple('lookup', { id: ids.join(',') })).map(x => [x.id.slice(2), x]));
-  return ids.map(i => got.get(i)).filter(Boolean);
+// Apple 차트는 다른 웹페이지에서 읽을 수 없어, 장르 검색 결과를 가수별로 두 곡까지 섞어 보여 줍니다
+async function appleGenre(genre) {
+  const all = playable(await apple('search', { media: 'music', entity: 'song', attribute: 'genreIndex', limit: 200, term: genre })), n = {};
+  const some = all.filter(x => (n[x.by] = (n[x.by] || 0) + 1) <= 2);
+  return mixUp(some.length, -1).slice(0, 40).map(i => some[i]);
 }
 /* 라디오: 방송국이 직접 공개한 주소만 넣었습니다 */
 const RADIO = [
@@ -371,7 +372,7 @@ async function more() {                           // 목록이 끝나면 비슷�
   const s = P.song, have = new Set(P.list.map(x => x.id)); let add = [];
   try {
     if (kind() === 'a') add = await trending(s.genre);
-    else if (kind() === 'm') add = await appleChart();
+    else if (kind() === 'm') add = await findApple(s.by);
     else if (kind() === 'y') { const own = s.ch ? await ytList2(s.ch) : []; add = [...own.slice(0, 6), ...await chart()]; }
   } catch (e) {}
   add = add.filter(x => !have.has(x.id) && x.dur < 900).slice(0, 15);
@@ -464,8 +465,10 @@ function home() {
   if (lib.recent.length) page.append(section('이어서 듣기', covers(lib.recent.slice(0, 15))));
   const pop = el('div'), free = el('div');
   page.append(section('라디오', el('p', { className: 'hint', textContent: '가입과 키 없이 계속 나오는 생방송입니다.' }), el('div', { className: 'grid2' }, RADIO.map((s, i) => el('button', { type: 'button', className: 'box', onclick: () => playList(RADIO, i, false) }, art(s), el('span', {}, s.title, el('small', { textContent: s.by })))))));
-  page.append(section('한국 인기곡', el('p', { className: 'hint', textContent: 'Apple Music 차트입니다. 30초 미리듣기가 나오고, 구독자는 점 세 개에서 전체를 들을 수 있습니다.' }), pop));
-  fill(pop, appleChart(), s => el('div', {}, covers(s.slice(0, 12)), rows(s.slice(12, 24))), '지금은 인기 차트를 받을 수 없습니다');
+  const pick = g => fill(pop, appleGenre(g), s => el('div', {}, covers(s.slice(0, 12)), rows(s.slice(12, 20))), '이 장르의 곡이 없습니다');
+  page.append(section('가요와 팝', el('p', { className: 'hint', textContent: 'Apple Music의 30초 미리듣기입니다. 구독자는 점 세 개에서 전체를 들을 수 있습니다.' }),
+    chips([['K-Pop', '케이팝'], ['발라드', '발라드'], ['힙합', '힙합'], ['R&B', 'R&B'], ['인디', '인디'], ['트로트', '트로트'], ['OST', 'OST'], ['팝', '팝'], ['J-Pop', 'J-Pop']], 'K-Pop', pick), pop));
+  pick('K-Pop');
   const load = g => fill(free, trending(g), s => rows(s.slice(0, 20)), '이 장르의 곡이 없습니다');
   page.append(section('무료 음악', el('p', { className: 'hint', textContent: '인디 아티스트가 Audius에 공개한 곡입니다. 키 없이 바로 들을 수 있습니다.' }),
     chips([['', '전체'], ['Pop', '팝'], ['Lo-Fi', '로파이'], ['Hip-Hop/Rap', '힙합'], ['R&B/Soul', 'R&B'], ['Electronic', '일렉트로닉'], ['Rock', '록'], ['Jazz', '재즈'], ['Ambient', '앰비언트']], '', load), free));
