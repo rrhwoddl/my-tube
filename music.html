@@ -258,7 +258,7 @@ function apple(path, params) {                   // 아이튠즈 검색은 JSONP
     document.head.append(tag);
   });
 }
-const fromApple = t => ({ id: 'm:' + t.trackId, title: t.trackName, by: t.artistName, img: (t.artworkUrl100 || '').replace('100x100', '400x400'), dur: 30, src: t.previewUrl, link: (t.trackViewUrl || '').replace(/&uo=\d+/, '').replace(/apple\.com\/(us|jp)\//, 'apple.com/kr/') });
+const fromApple = t => ({ id: 'm:' + t.trackId, title: t.trackName, by: t.artistName, genre: t.primaryGenreName || '', img: (t.artworkUrl100 || '').replace('100x100', '400x400'), dur: 30, src: t.previewUrl, link: (t.trackViewUrl || '').replace(/&uo=\d+/, '').replace(/apple\.com\/(us|jp)\//, 'apple.com/kr/') });
 const playable = d => (d.results || []).filter(t => t.trackId && t.previewUrl).map(fromApple);
 async function findApple(q) {
   const ask = country => apple('search', { country, media: 'music', entity: 'song', limit: 50, term: q }).then(playable), us = await ask('US');
@@ -267,7 +267,7 @@ async function findApple(q) {
 // Apple 차트는 다른 웹페이지에서 읽을 수 없어, 장르 검색 결과를 가수별로 두 곡까지 섞어 보여 줍니다
 async function appleGenre(genre) {
   const all = playable(await apple('search', { media: 'music', entity: 'song', attribute: 'genreIndex', limit: 200, term: genre })), n = {};
-  const some = all.filter(x => (n[x.by] = (n[x.by] || 0) + 1) <= 2);
+  const fit = all.filter(x => x.genre === genre), some = (fit.length >= 12 ? fit : all).filter(x => (n[x.by] = (n[x.by] || 0) + 1) <= 2);
   return mixUp(some.length, -1).slice(0, 40).map(i => some[i]);
 }
 /* 라디오: 방송국이 직접 공개한 주소만 넣었습니다 */
@@ -429,7 +429,7 @@ function fullSong(s) {                            // Apple Music 구독자는 �
   if (P.playing) toggle();
   const f = el('iframe', { src: s.link.replace('https://music.apple.com', 'https://embed.music.apple.com'), title: s.title + ' - Apple Music', height: '175', style: 'width:100%;border:0;border-radius:12px;margin:6px 0 10px' });
   f.setAttribute('allow', 'autoplay *; encrypted-media *; fullscreen *; clipboard-write');
-  sheet('전체 듣기', el('p', { className: 'hint', textContent: 'Apple Music 구독자라면 아래에서 로그인하거나 앱에서 열어 전체를 들을 수 있습니다.' }), f, el('a', { className: 'opt', href: s.link, target: '_blank', rel: 'noopener', textContent: 'Apple Music 앱에서 열기' }));
+  sheet('전체 듣기', el('p', { className: 'hint', textContent: 'Apple Music 구독자라면 앱에서 열거나 아래에서 로그인해 전체를 들을 수 있습니다.' }), el('a', { className: 'opt', href: s.link, target: '_blank', rel: 'noopener', textContent: 'Apple Music 앱에서 열기' }), f);
 }
 function menu(s, ctx) {
   sheet(s.title,
@@ -482,7 +482,7 @@ function search() {
   const input = el('input', { className: 'field', type: 'search', placeholder: '곡이나 가수', value: words, autocomplete: 'off', enterKeyHint: 'search' }); input.setAttribute('aria-label', '노래 검색');
   const box = el('div'), form = el('form', { className: 'acts', style: 'flex-wrap:nowrap' }, input, el('button', { className: 'main', type: 'submit', textContent: '찾기' }));
   const run = () => {
-    words = input.value.trim(); if (!words) return box.replaceChildren(state('듣고 싶은 곡을 찾아보세요', '가요와 팝은 30초 미리듣기, 무료 전곡은 처음부터 끝까지 나옵니다.'));
+    words = input.value.trim(); if (!words && source === 'r') return box.replaceChildren(rows(RADIO)); if (!words) return box.replaceChildren(state('듣고 싶은 곡을 찾아보세요', '가요와 팝은 30초 미리듣기, 무료 전곡은 처음부터 끝까지 나옵니다.'));
     const link = /(?:youtube\.com|youtu\.be)\//i.test(words), list = link && (words.match(/[?&]list=([\w-]+)/) || [])[1], one = link && (words.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
     if (list && !/^(RD|WL$|LL$)/.test(list)) return fill(box, ytList(list), s => el('div', {}, el('p', { className: 'hint', textContent: '재생목록에서 ' + s.length + '곡을 찾았습니다.' }), nameForm('', '내 재생목록으로 저장', n => { const l = newList(n, s); toast(s.length + '곡을 저장했습니다'); go('list', l.id); }), rows(s)));
     if (one) return fill(box, ytSongs([one]), rows, '재생할 수 없는 영상입니다');
