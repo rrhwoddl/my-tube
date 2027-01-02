@@ -68,8 +68,29 @@ ul, ol { list-style: none; }
 .art i { font: 700 42cqw/1 system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; opacity: .92; }
 .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .art.s { width: 46px; border-radius: 6px; }
+.art.xs { width: 26px; border-radius: 6px; margin-left: -2px; margin-right: -2px; }
 .art.p { border-radius: 50%; }
 
+.shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; justify-content: start; gap: 18px; overflow-x: auto; scrollbar-width: none; margin: 0 -32px; padding: 4px 32px; scroll-padding: 32px; }
+.shelf::-webkit-scrollbar { display: none; }
+.quick { display: flex; flex-wrap: wrap; gap: 10px; }
+.genres { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.genre { display: flex; align-items: center; gap: 12px; background: var(--fill); border-radius: 14px; padding: 12px 14px 12px 18px; min-height: 84px; min-width: 0; }
+.genre > span:first-child { flex: 1; min-width: 0; }
+.genre b { display: block; font-size: 17px; }
+.fan { display: flex; flex: none; }
+.fan .art { width: 56px; border-radius: 8px; box-shadow: 0 0 0 3px var(--fill); }
+.fan .art + .art { margin-left: -30px; }
+#side details { margin-top: 12px; }
+#side summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 10px; font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; list-style: none; border-radius: 10px; }
+#side summary::-webkit-details-marker { display: none; }
+#side summary svg { width: 16px; height: 16px; transition: transform .15s; }
+#side details:not([open]) summary svg { transform: rotate(-90deg); }
+#side .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#side .top h1 { padding: 0 10px; }
+.show { display: none; }
+@media (min-width: 761px) { body.wide-main { grid-template-columns: 0 minmax(0, 1fr); } body.wide-main #side { display: none; } body.wide-main .show { display: inline-flex; margin: -10px 0 10px; } }
+select { font: inherit; color: var(--accent); font-weight: 600; background: var(--fill); border: 0; border-radius: 12px; min-height: 44px; padding: 0 14px; }
 .links { display: none; margin-bottom: 30px; }
 .links .nav { min-height: 50px; padding: 0 2px; border-radius: 0; border-bottom: 1px solid var(--line); font-size: 18px; }
 .links .nav svg:last-child { margin-left: auto; color: var(--sub); width: 18px; }
@@ -81,10 +102,12 @@ ul, ol { list-style: none; }
 .row .txt { min-width: 0; flex: 1; }
 .row .txt span { display: block; }
 .row .txt .sub { font-size: 14px; }
-.row .alb { flex: 0 1 32%; min-width: 0; font-size: 14px; color: var(--sub); }
-.row time { font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.row .alb { flex: 0 0 30%; min-width: 0; font-size: 14px; color: var(--sub); }
+.row time { min-width: 38px; text-align: right; font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .row.on .t, .row.on .num { color: var(--accent); font-weight: 600; }
-.row .heart { color: var(--accent); width: 16px; height: 16px; }
+.row .fav { display: inline-block !important; vertical-align: -2px; margin-left: 6px; }
+.row .fav svg { width: 15px; height: 15px; color: var(--accent); }
+#panel .fav svg { color: #fff; }
 
 .cover { display: flex; gap: 30px; align-items: flex-end; margin-bottom: 26px; }
 .cover .art { width: min(260px, 36vw); border-radius: 14px; }
@@ -181,6 +204,7 @@ body.drag #drop { display: grid; }
   body { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: "main" "bar" "tabs"; }
   #side { display: none; }
   #main { padding: max(20px, env(safe-area-inset-top)) 18px 32px; }
+  .shelf { margin: 0 -18px; padding: 4px 18px; grid-auto-columns: 140px; gap: 14px; }
   .links { display: block; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
   .row .alb, .wide { display: none !important; }
@@ -201,6 +225,7 @@ body.drag #drop { display: grid; }
   #deck { width: min(460px, 100%); }
   #now.split #panel { max-width: 460px; }
 }
+@media (max-width: 1000px) { .extra { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -242,6 +267,8 @@ const ICON = {
   low: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>', high: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>',
   speed: '<path d="M5 18a8.500 8.500 0 1 1 14 0M12 14l4-5"/><circle class="f" cx="12" cy="14" r="1.800"/>', moon: '<path d="M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10z"/>',
   edit: '<path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>',
+  house: '<path d="M4 11l8-6.500 8 6.500v8.500h-5.500V14h-5v5.500H4z"/>', tag: '<path d="M4 4.500h7.500l8.500 8.500-7 7L4 11.500z"/><circle class="f" cx="8.300" cy="8.700" r="1.500"/>', pane: '<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/>',
+  pin: '<path d="M9 4h6l-.8 6 3.300 3.500h-11L9.800 10zM12 13.500V20"/>',
   soon: '<path d="M4 6.500h16M10 12h10M10 17.500h10M4 11l3 3-3 3"/>', home: '<path d="M4 5v14M8.500 5v14M13 5.500l5 13.500"/>'
 };
 const ic = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON[n]; return s; };
@@ -255,7 +282,7 @@ function h(tag, p = {}, ...kids) {
     else if (k === 'value') e.value = v;
     else e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...kids.flat().filter(x => x != null && x !== false));
+  e.append(...kids.flat(Infinity).filter(x => x != null && x !== false));
   return e;
 }
 const round = (icon, label, fn, cls = '') => h('button', { class: 'round ' + cls, type: 'button', 'aria-label': label, onclick: fn }, ic(icon));
@@ -322,7 +349,9 @@ function text(b, enc) {
 }
 const tidy = s => s.split('\0').map(x => x.replace(/^\uFEFF/, '').trim()).filter(Boolean).join(', ');
 function cutAt(b, enc) { const wide = enc === 1 || enc === 2; for (let i = 0; i < b.length; i += wide ? 2 : 1) if (b[i] === 0 && (!wide || b[i + 1] === 0)) return [b.subarray(0, i), b.subarray(i + (wide ? 2 : 1))]; return [b, b.subarray(b.length)]; }
-const FRAME = { TIT2: 'title', TT2: 'title', TPE1: 'artist', TP1: 'artist', TALB: 'album', TAL: 'album', TPE2: 'albumArtist', TP2: 'albumArtist', TRCK: 'track', TRK: 'track', TPOS: 'disc', TPA: 'disc', TYER: 'year', TDRC: 'year', TYE: 'year' };
+const FRAME = { TIT2: 'title', TT2: 'title', TPE1: 'artist', TP1: 'artist', TALB: 'album', TAL: 'album', TPE2: 'albumArtist', TP2: 'albumArtist', TRCK: 'track', TRK: 'track', TPOS: 'disc', TPA: 'disc', TYER: 'year', TDRC: 'year', TYE: 'year', TCON: 'genre', TCO: 'genre' };
+const GENRE = 'Blues|Classic Rock|Country|Dance|Disco|Funk|Grunge|Hip-Hop|Jazz|Metal|New Age|Oldies|Other|Pop|R&B|Rap|Reggae|Rock|Techno|Industrial|Alternative|Ska|Death Metal|Pranks|Soundtrack|Euro-Techno|Ambient|Trip-Hop|Vocal|Jazz+Funk|Fusion|Trance|Classical|Instrumental|Acid|House|Game|Sound Clip|Gospel|Noise|Alternative Rock|Bass|Soul|Punk|Space|Meditative|Instrumental Pop|Instrumental Rock|Ethnic|Gothic|Darkwave|Techno-Industrial|Electronic|Pop-Folk|Eurodance|Dream|Southern Rock|Comedy|Cult|Gangsta|Top 40|Christian Rap|Pop/Funk|Jungle|Native American|Cabaret|New Wave|Psychedelic|Rave|Showtunes|Trailer|Lo-Fi|Tribal|Acid Punk|Acid Jazz|Polka|Retro|Musical|Rock & Roll|Hard Rock|Folk'.split('|');
+function genreOf(t) { const m = /^\((\d+)\)(.*)$/.exec(t || '') || /^(\d+)()$/.exec(t || ''); return (m ? m[2] || GENRE[m[1]] || '' : t || '').split(/\s*[,;]\s+|;/)[0].trim(); }
 async function readTags(file) {
   const out = { at: 0 }, hd = new Uint8Array(await file.slice(0, 10).arrayBuffer());
   if (hd[0] === 73 && hd[1] === 68 && hd[2] === 51) {
@@ -355,7 +384,7 @@ async function readTags(file) {
   }
   if (!out.title && file.size > 128) {
     const e = new Uint8Array(await file.slice(-128).arrayBuffer());
-    if (e[0] === 84 && e[1] === 65 && e[2] === 71) { const g = (a, n) => legacy(cutAt(e.subarray(a, a + n), 0)[0]).trim(); out.title = g(3, 30); out.artist ||= g(33, 30); out.album ||= g(63, 30); out.year ||= g(93, 4); if (!e[125] && e[126]) out.track ||= String(e[126]); }
+    if (e[0] === 84 && e[1] === 65 && e[2] === 71) { const g = (a, n) => legacy(cutAt(e.subarray(a, a + n), 0)[0]).trim(); out.title = g(3, 30); out.artist ||= g(33, 30); out.album ||= g(63, 30); out.year ||= g(93, 4); if (!e[125] && e[126]) out.track ||= String(e[126]); out.genre ||= GENRE[e[127]]; }
   }
   return out;
 }
@@ -413,7 +442,7 @@ async function addFiles(files) {
       const s = {
         id: uid(), title: t.title || (cut.length > 1 ? cut.slice(1).join(' - ') : cut[0]) || base, artist: t.artist || (!t.title && cut.length > 1 ? cut[0] : ''),
         album: t.album || '', albumArtist: t.albumArtist || '', track: parseInt(t.track) || 0, disc: parseInt(t.disc) || 0, year: (t.year || '').slice(0, 4),
-        lyrics: t.lyrics || '', cover: t.pic ? await keepCover(t.pic) : '', dur, size: f.size, name: f.name, added: Date.now() + i / 1000, fav: false
+        genre: genreOf(t.genre), plays: 0, last: 0, lyrics: t.lyrics || '', cover: t.pic ? await keepCover(t.pic) : '', dur, size: f.size, name: f.name, added: Date.now() + i / 1000, fav: false
       };
       const data = new Blob([await f.arrayBuffer()], { type: 'audio/mpeg' });
       await tx(['songs', 'files'], 'readwrite', (a, b) => { a.put(s); b.put(data, s.id); });
@@ -508,7 +537,7 @@ const speedMenu = () => menu('재생 속도', [.75, 1, 1.25, 1.5, 2].map(v => [v
 const sleepMenu = () => menu('타이머', [...[15, 30, 60, 90].map(m => ['moon', `${m}분 뒤에 멈추기`, () => sleep(m)]), ['song', '이 곡이 끝나면 멈추기', () => sleep('end')], (sleepAt || sleepEnd) && ['trash', '타이머 끄기', () => sleep(0), true]]);
 function next(auto) {
   if (auto && sleepEnd) { sleepEnd = false; if (pos + 1 < queue.length && repeat !== 'one') return load(pos + 1, false); audio.currentTime = 0; return paint(); }
-  if (auto && repeat === 'one') { audio.currentTime = 0; return audio.play(); }
+  if (auto && repeat === 'one') { counted = 0; audio.currentTime = 0; return audio.play(); }
   if (pos + 1 < queue.length) return load(pos + 1);
   if (repeat === 'all' && queue.length) return load(0);
   audio.pause(); audio.currentTime = 0; paint();
@@ -527,11 +556,13 @@ function dropSongs(ids) {
   audio.pause(); audio.removeAttribute('src');
   if (after) load(queue.indexOf(after), was); else { pos = -1; queue = []; base = []; if ($('#now').open) $('#now').close(); remember(); paint(); }
 }
+let counted = 0;
+function count() { const s = now(); if (!s || counted === turn || audio.currentTime < Math.min(20, (s.dur || 40) / 2)) return; counted = turn; s.plays = (s.plays || 0) + 1; s.last = Date.now(); save(s).catch(() => {}); }
 let lastSave = 0;
 function remember(at = audio.currentTime || 0) { lastSave = Date.now(); store.set('queue', { base: base.map(x => x.id), order: queue.map(x => base.indexOf(x)), pos, at }); }
 audio.addEventListener('ended', () => next(true));
 audio.addEventListener('play', () => paint()); audio.addEventListener('pause', () => { paint(); remember(); });
-audio.addEventListener('timeupdate', () => { tick(); if (sleepAt) dozed(); if (Date.now() - lastSave > 5000) remember(); });
+audio.addEventListener('timeupdate', () => { tick(); count(); if (sleepAt) dozed(); if (Date.now() - lastSave > 5000) remember(); });
 audio.addEventListener('loadedmetadata', () => { const s = now(); if (s && isFinite(audio.duration) && Math.abs(audio.duration - s.dur) > 1) { s.dur = audio.duration; save(s).catch(() => {}); } tick(); });
 audio.addEventListener('error', () => { if (!audio.getAttribute('src')) return; const s = now(); if (s && ++failed < 3) toast(`${s.title}: 재생할 수 없는 파일입니다`); });
 addEventListener('pagehide', () => { if (audio.readyState) remember(); });
@@ -576,6 +607,16 @@ const askRemove = list => sure(list.length === 1 ? `${list[0].title} 지우기` 
 const makeList = (ids = []) => ask('새 플레이리스트', '', '만들기', async name => { const l = { id: uid(), name, songs: ids, made: Date.now() }; await saveList(l); lists.push(l); if (ids.length) { draw(); toast(`${name}에 넣었습니다`); } else go('list', l.id); });
 const addTo = list => menu('플레이리스트에 추가', [['plus', '새 플레이리스트', () => makeList(list.map(s => s.id))], ...lists.map(l => ['list', l.name, async () => { const add = list.map(s => s.id).filter(i => !l.songs.includes(i)); l.songs.push(...add); await saveList(l); draw(); toast(add.length ? `${l.name}에 넣었습니다` : '이미 들어 있습니다'); }])]);
 async function like(s) { s.fav = !s.fav; await save(s); draw(); toast(s.fav ? '좋아요한 곡에 넣었습니다' : '좋아요를 취소했습니다'); }
+const pinned = (r, id) => store.get('pins', []).some(x => x[0] === r && x[1] === id);
+const pin = (r, id) => { const on = pinned(r, id), l = store.get('pins', []).filter(x => !(x[0] === r && x[1] === id)); store.set('pins', on ? l : [...l, [r, id]]); draw(); toast(on ? '고정을 풀었습니다' : '고정했습니다'); };
+const pinItem = (r, id) => ['pin', pinned(r, id) ? '고정 풀기' : '고정하기', () => pin(r, id)];
+function pins() {
+  const al = albums(); return store.get('pins', []).map(([r, id]) => {
+    if (r === 'album') { const a = al.find(x => x.key === id); return a && { r, id, name: a.title, sub: a.artist, cover: a.cover }; }
+    if (r === 'list') { const l = lists.find(x => x.id === id); return l && { r, id, name: l.name, sub: '플레이리스트', cover: l.songs.map(i => songs.get(i)?.cover).find(Boolean) }; }
+    const s = all().filter(x => (x.artist || WHO) === id); return s.length ? { r, id, name: id, sub: '아티스트', cover: s.find(x => x.cover)?.cover } : null;
+  }).filter(Boolean);
+}
 function songMenu(s, list) {
   const i = list ? list.songs.indexOf(s.id) : -1, move = async d => { list.songs.splice(i, 1); list.songs.splice(i + d, 0, s.id); await saveList(list); draw(); };
   menu(s.title, [
@@ -586,16 +627,16 @@ function songMenu(s, list) {
   ]);
 }
 const edit = s => pop((box, close) => {
-  const f = {}; for (const k of ['title', 'artist', 'album']) f[k] = h('input', { value: s[k], maxlength: 200 });
+  const f = {}; for (const k of ['title', 'artist', 'album', 'genre']) f[k] = h('input', { value: s[k] || '', maxlength: 200 });
   const words = h('textarea', { rows: 6 }); words.value = s.lyrics; const pic = h('input', { type: 'file', accept: 'image/*' });
   const mates = s.album ? albums().find(a => a.songs.includes(s)).songs : [s], whole = h('input', { type: 'checkbox', checked: true });
   box.append(h('h3', { text: '곡 정보 고치기' }), h('form', { class: 'in', style: 'padding:0', onsubmit: async e => {
     e.preventDefault(); const t = f.title.value.trim(); if (!t) return f.title.focus();
     const key = pic.files[0] && await keepCover(pic.files[0]); if (pic.files[0] && !key) return toast('이 사진은 쓸 수 없습니다. 다른 사진을 골라 주세요');
-    Object.assign(s, { title: t, artist: f.artist.value.trim(), album: f.album.value.trim(), lyrics: words.value.trim() }); const ch = [s];
+    Object.assign(s, { title: t, artist: f.artist.value.trim(), album: f.album.value.trim(), genre: f.genre.value.trim(), lyrics: words.value.trim() }); const ch = [s];
     if (key) { s.cover = key; if (mates.length > 1 && whole.checked) for (const m of mates) if (m !== s) { m.cover = key; ch.push(m); } }
     for (const x of ch) await save(x); close(); draw(); toast('저장했습니다');
-  } }, h('label', {}, '제목', f.title), h('label', {}, '아티스트', f.artist), h('label', {}, '앨범', f.album), h('label', {}, '표지 사진 바꾸기', pic),
+  } }, h('label', {}, '제목', f.title), h('label', {}, '아티스트', f.artist), h('label', {}, '앨범', f.album), h('label', {}, '장르', f.genre), h('label', {}, '표지 사진 바꾸기', pic),
     mates.length > 1 && h('label', { class: 'pick' }, whole, h('span', { text: '고른 표지를 앨범 전체에 쓰기' })), h('label', {}, '가사', words),
     h('div', { class: 'end' }, btn('취소', null, close), h('button', { class: 'btn main', text: '저장' }))));
 });
@@ -610,7 +651,7 @@ const choose = l => pop((box, close) => {
 /* ================= 화면 ================= */
 const go = (...p) => { location.hash = '/' + p.map(encodeURIComponent).join('/'); };
 const where = () => location.hash.slice(2).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
-const NAV = [['artists', 'person', '아티스트'], ['albums', 'album', '앨범'], ['songs', 'song', '노래'], ['likes', 'heart', '좋아요한 곡']];
+const NAV = [['artists', 'person', '아티스트'], ['albums', 'album', '앨범'], ['songs', 'song', '노래'], ['genres', 'tag', '장르'], ['likes', 'heart', '좋아요한 곡']];
 const navBtn = (r, icon, label, on, arrow) => h('button', { class: 'nav', type: 'button', 'aria-current': on ? 'page' : null, onclick: () => go(...[].concat(r)) }, ic(icon), h('span', { class: 'cut', text: label }), arrow && ic('right'));
 const head = (title, ...acts) => h('div', { class: 'head' }, h('h2', { text: title }), acts);
 const back = (r, label) => h('button', { class: 'back', type: 'button', onclick: () => go(...[].concat(r)) }, ic('left'), label);
@@ -620,27 +661,42 @@ function rows(list, { num, queueIndex, pl } = {}) {
   return h('ul', {}, list.map((s, i) => h('li', { class: 'row', 'data-id': s.id },
     h('button', { class: 'go', type: 'button', onclick: () => queueIndex != null ? load(queueIndex + i) : playAll(list, i) },
       num ? h('span', { class: 'num', text: s.track || i + 1 }) : artOf(s, 's'),
-      h('span', { class: 'txt' }, h('span', { class: 't cut', text: s.title }), (!num || num === 'who') && h('span', { class: 'sub cut', text: s.artist || WHO })),
-      !num && queueIndex == null && h('span', { class: 'alb cut', text: s.album }), s.fav && h('span', { role: 'img', 'aria-label': '좋아요한 곡' }, (x => (x.setAttribute('class', 'heart'), x))(ic('hearted'))), h('time', { text: mmss(s.dur) })),
+      h('span', { class: 'txt' }, h('span', { class: 't cut' }, s.title, s.fav && h('span', { class: 'fav', role: 'img', 'aria-label': ', 좋아요한 곡' }, ic('hearted'))), (!num || num === 'who') && h('span', { class: 'sub cut', text: s.artist || WHO })),
+      !num && queueIndex == null && h('span', { class: 'alb cut', text: s.album }), h('time', { text: mmss(s.dur) })),
     round('more', `${s.title} 더 보기`, () => songMenu(s, pl)))));
 }
 const acts = list => h('div', { class: 'acts' }, btn('재생', 'play', () => playAll(list, 0, false), 'main'), btn('랜덤 재생', 'shuffle', () => playAll(list, null, true)));
 const empty = (title, body, b) => h('div', { class: 'empty' }, h('h3', { text: title }), h('p', { text: body }), b);
 const total = l => `${l.length}곡, ${long(l.reduce((n, s) => n + (s.dur || 0), 0))}`;
 
+function recentItems(n) { return [...albums().map(a => [a.added, () => tile(a)]), ...all().filter(s => !s.album).map(s => [s.added, () => h('button', { class: 'tile', type: 'button', onclick: () => playAll([s], 0, false) }, artOf(s), h('b', { class: 'cut', text: s.title }), h('span', { class: 'sub cut', text: s.artist || WHO }))])].sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]()); }
+const songTile = (l, i) => h('button', { class: 'tile', type: 'button', onclick: () => playAll(l, i, false) }, artOf(l[i]), h('b', { class: 'cut', text: l[i].title }), h('span', { class: 'sub cut', text: l[i].artist || WHO }));
+const shelf = (title, items) => items.length ? [h('h3', { class: 'sec', text: title }), h('div', { class: 'shelf' }, items)] : [];
+function genres() { const m = new Map(); for (const s of byTitle(all())) if (s.genre) { const k = s.genre.toLowerCase(); if (!m.has(k)) m.set(k, { key: k, name: s.genre, songs: [] }); m.get(k).songs.push(s); } return [...m.values()].sort((a, b) => b.songs.length - a.songs.length || ko(a.name, b.name)); }
+const genreCards = l => h('div', { class: 'genres' }, l.map(g => { const c = [...new Map(g.songs.map(s => [s.cover || s.album || s.title, s])).values()].slice(0, 3); return h('button', { class: 'genre', type: 'button', onclick: () => go('genre', g.key) }, h('span', {}, h('b', { class: 'cut', text: g.name }), h('span', { class: 'sub', text: `${g.songs.length}곡` })), h('span', { class: 'fan' }, c.map(s => artOf(s)))); }));
+const SORT = { title: ['제목 순', l => byTitle(l)], artist: ['아티스트 순', l => l.sort((a, b) => ko(a.artist, b.artist) || ko(a.title, b.title))], added: ['최근 추가 순', l => l.sort((a, b) => b.added - a.added)], plays: ['많이 들은 순', l => l.sort((a, b) => (b.plays || 0) - (a.plays || 0) || ko(a.title, b.title))] };
 const VIEW = {
+  home() {
+    if (!songs.size) return VIEW.recent();
+    const a = all(), heard = a.filter(s => s.last).sort((x, y) => y.last - x.last).slice(0, 15), top = a.filter(s => s.plays > 1).sort((x, y) => y.plays - x.plays).slice(0, 5), fav = byTitle(a.filter(s => s.fav)), g = genres();
+    return [head('홈', addBtn()), h('div', { class: 'quick' }, btn('전체 랜덤 재생', 'shuffle', () => playAll(a, null, true)), fav.length > 0 && btn('좋아요한 곡 재생', 'heart', () => playAll(fav, 0, false)), top.length > 0 && btn('많이 들은 곡 재생', 'play', () => playAll(top, 0, false))),
+      ...shelf('고정한 항목', pins().map(x => h('button', { class: 'tile', type: 'button', onclick: () => go(x.r, x.id) }, art(x.cover, x.name, x.r === 'artist' ? 'p' : ''), h('b', { class: 'cut', text: x.name }), h('span', { class: 'sub cut', text: x.sub })))),
+      ...shelf('최근에 들은 노래', heard.map((_, i) => songTile(heard, i))), ...shelf('최근 추가한 음악', recentItems(15)), ...(top.length ? [h('h3', { class: 'sec', text: '많이 들은 노래' }), rows(top)] : []), ...(g.length ? [h('h3', { class: 'sec', text: '장르' }), genreCards(g.slice(0, 6))] : [])];
+  },
+  genres() { const g = genres(); return [head('장르'), g.length ? genreCards(g) : empty('장르가 없습니다', 'MP3에 장르가 적혀 있으면 자동으로 나뉩니다. 곡 정보에서 직접 적을 수도 있습니다.')]; },
+  genre(key) { const g = genres().find(x => x.key === key); if (!g) return VIEW.genres(); return [back('genres', '장르'), head(g.name), h('p', { class: 'sub', text: total(g.songs) }), acts(g.songs), h('div', { style: 'height:16px' }), rows(g.songs)]; },
   recent() {
     const links = h('div', { class: 'links' }, NAV.map(([r, i, l]) => navBtn(r, i, l, false, true)), navBtn('lists', 'list', '플레이리스트', false, true));
     if (!songs.size) return [head('보관함'), empty('아직 음악이 없습니다', '갖고 있는 MP3 파일을 추가하면 여기에 나옵니다. 여러 개를 한 번에 고를 수 있습니다.', addBtn()), h('p', { class: 'note', text: '파일은 이 기기의 브라우저에만 저장되고 인터넷으로 올라가지 않습니다.' })];
-    const items = [...albums().map(a => [a.added, () => tile(a)]), ...all().filter(s => !s.album).map(s => [s.added, () => h('button', { class: 'tile', type: 'button', onclick: () => playAll([s], 0, false) }, artOf(s), h('b', { class: 'cut', text: s.title }), h('span', { class: 'sub cut', text: s.artist || WHO }))])].sort((a, b) => b[0] - a[0]).slice(0, 60);
-    return [head('보관함', addBtn()), links, h('h3', { class: 'sec', style: 'margin-top:0', text: '최근 추가한 음악' }), h('div', { class: 'grid' }, items.map(x => x[1]()))];
+    const items = recentItems(60);
+    return [head('보관함', addBtn()), links, h('h3', { class: 'sec', style: 'margin-top:0', text: '최근 추가한 음악' }), h('div', { class: 'grid' }, items)];
   },
-  songs() { const l = byTitle(all()); return [head('노래', addBtn()), ...(l.length ? [h('p', { class: 'sub', text: total(l) }), acts(l), h('div', { style: 'height:16px' }), rows(l)] : [empty('아직 노래가 없습니다', 'MP3 파일을 추가해 보세요.')])]; },
+  songs() { const by = SORT[store.get('sort')] ? store.get('sort') : 'title', l = SORT[by][1](all()), pick = h('select', { 'aria-label': '정렬', onchange: e => { store.set('sort', e.target.value); draw(); } }, Object.entries(SORT).map(([k, v]) => h('option', { value: k, text: v[0], selected: k === by }))); return [head('노래', l.length > 1 && pick, addBtn()), ...(l.length ? [h('p', { class: 'sub', text: total(l) }), acts(l), h('div', { style: 'height:16px' }), rows(l)] : [empty('아직 노래가 없습니다', 'MP3 파일을 추가해 보세요.')])]; },
   likes() { const l = byTitle(all().filter(s => s.fav)); return [head('좋아요한 곡'), ...(l.length ? [h('p', { class: 'sub', text: total(l) }), acts(l), h('div', { style: 'height:16px' }), rows(l)] : [empty('좋아요한 곡이 없습니다', '곡 옆의 점 세 개를 누르고 좋아요를 고르세요.')])]; },
   albums() { const l = albums().sort((a, b) => ko(a.title, b.title)); return [head('앨범', addBtn()), l.length ? h('div', { class: 'grid' }, l.map(a => tile(a))) : empty('앨범이 없습니다', 'MP3에 앨범 이름이 들어 있으면 자동으로 묶입니다. 곡 정보에서 직접 적을 수도 있습니다.')]; },
   album(key) {
     const a = albums().find(x => x.key === key); if (!a) return VIEW.albums(); const many = new Set(a.songs.map(s => s.artist)).size > 1, known = all().some(s => s.artist === a.artist);
-    return [back('albums', '앨범'), h('div', { class: 'cover' }, art(a.cover, a.title), h('div', { style: 'min-width:0' }, h('h2', { text: a.title }), known ? h('button', { class: 'who', type: 'button', text: a.artist, onclick: () => go('artist', a.artist) }) : h('p', { class: 'who', text: a.artist }), h('p', { class: 'sub', text: [a.year, total(a.songs)].filter(Boolean).join(', ') }), (x => (x.append(round('more', '앨범 더 보기', () => menu(a.title, [['soon', '바로 다음에 재생', () => enqueue(a.songs, true)], ['queue', '재생 순서 끝에 넣기', () => enqueue(a.songs)], ['list', '플레이리스트에 추가', () => addTo(a.songs)], ['trash', '앨범 지우기', () => askRemove(a.songs), true]]))), x))(acts(a.songs)))), rows(a.songs, { num: many ? 'who' : true })];
+    return [back('albums', '앨범'), h('div', { class: 'cover' }, art(a.cover, a.title), h('div', { style: 'min-width:0' }, h('h2', { text: a.title }), known ? h('button', { class: 'who', type: 'button', text: a.artist, onclick: () => go('artist', a.artist) }) : h('p', { class: 'who', text: a.artist }), h('p', { class: 'sub', text: [a.year, total(a.songs)].filter(Boolean).join(', ') }), (x => (x.append(round('more', '앨범 더 보기', () => menu(a.title, [['soon', '바로 다음에 재생', () => enqueue(a.songs, true)], ['queue', '재생 순서 끝에 넣기', () => enqueue(a.songs)], ['list', '플레이리스트에 추가', () => addTo(a.songs)], pinItem('album', a.key), ['trash', '앨범 지우기', () => askRemove(a.songs), true]]))), x))(acts(a.songs)))), rows(a.songs, { num: many ? 'who' : true })];
   },
   artists() {
     const m = new Map(); for (const s of all()) { const n = s.artist || WHO; if (!m.has(n)) m.set(n, []); m.get(n).push(s); }
@@ -650,37 +706,46 @@ const VIEW = {
   artist(name) {
     const l = byTitle(all().filter(s => (s.artist || WHO) === name)); if (!l.length) return VIEW.artists();
     const al = albums().filter(a => a.songs.some(s => l.includes(s)));
-    return [back('artists', '아티스트'), head(name), acts(l), al.length > 0 && h('h3', { class: 'sec', text: '앨범' }), al.length > 0 && h('div', { class: 'grid' }, al.map(a => tile(a, a.year || a.artist))), h('h3', { class: 'sec', text: '노래' }), rows(l)];
+    const tools = acts(l); tools.append(btn(pinned('artist', name) ? '고정 풀기' : '고정하기', 'pin', () => pin('artist', name)));
+    return [back('artists', '아티스트'), head(name), tools, al.length > 0 && h('h3', { class: 'sec', text: '앨범' }), al.length > 0 && h('div', { class: 'grid' }, al.map(a => tile(a, a.year || a.artist))), h('h3', { class: 'sec', text: '노래' }), rows(l)];
   },
-  lists() { return [head('플레이리스트', btn('새로 만들기', 'plus', () => makeList(), 'main')), lists.length ? h('div', { class: 'grid' }, lists.map(l => h('button', { class: 'tile', type: 'button', onclick: () => go('list', l.id) }, art(l.songs.map(i => songs.get(i)?.cover).find(Boolean), l.name), h('b', { class: 'cut', text: l.name }), h('span', { class: 'sub', text: `${l.songs.length}곡` })))) : empty('플레이리스트가 없습니다', '좋아하는 곡을 모아 나만의 목록을 만들어 보세요.')]; },
+  lists() {
+    const LS = { made: ['만든 순', (a, b) => a.made - b.made], name: ['이름 순', (a, b) => ko(a.name, b.name)], size: ['곡 많은 순', (a, b) => b.songs.length - a.songs.length] }, by = LS[store.get('lsort')] ? store.get('lsort') : 'made', ord = [...lists].sort(LS[by][1]);
+    return [head('플레이리스트', lists.length > 1 && h('select', { 'aria-label': '정렬', onchange: e => { store.set('lsort', e.target.value); draw(); } }, Object.entries(LS).map(([k, v]) => h('option', { value: k, text: v[0], selected: k === by }))), btn('새로 만들기', 'plus', () => makeList(), 'main')), lists.length ? h('div', { class: 'grid' }, ord.map(l => h('button', { class: 'tile', type: 'button', onclick: () => go('list', l.id) }, art(l.songs.map(i => songs.get(i)?.cover).find(Boolean), l.name), h('b', { class: 'cut', text: l.name }), h('span', { class: 'sub', text: `${l.songs.length}곡` })))) : empty('플레이리스트가 없습니다', '좋아하는 곡을 모아 나만의 목록을 만들어 보세요.')];
+  },
   list(id) {
     const l = lists.find(x => x.id === id); if (!l) return VIEW.lists(); const s = l.songs.map(i => songs.get(i)).filter(Boolean);
-    const tools = [btn('곡 넣기', 'plus', () => choose(l)), round('more', '플레이리스트 더 보기', () => menu(l.name, [['edit', '이름 바꾸기', () => ask('이름 바꾸기', l.name, '저장', async v => { l.name = v; await saveList(l); draw(); })], ['trash', '플레이리스트 지우기', () => sure(`${l.name} 지우기`, '목록만 지우고 노래는 보관함에 남습니다.', '지우기', async () => { await tx('lists', 'readwrite', o => o.delete(l.id)); lists = lists.filter(x => x !== l); go('lists'); }), true]]))];
+    const tools = [btn('곡 넣기', 'plus', () => choose(l)), round('more', '플레이리스트 더 보기', () => menu(l.name, [pinItem('list', l.id), ['edit', '이름 바꾸기', () => ask('이름 바꾸기', l.name, '저장', async v => { l.name = v; await saveList(l); draw(); })], ['trash', '플레이리스트 지우기', () => sure(`${l.name} 지우기`, '목록만 지우고 노래는 보관함에 남습니다.', '지우기', async () => { await tx('lists', 'readwrite', o => o.delete(l.id)); lists = lists.filter(x => x !== l); go('lists'); }), true]]))];
     const a = acts(s); if (!s.length) a.replaceChildren(); a.append(...tools);
     return [back('lists', '플레이리스트'), h('div', { class: 'cover' }, art(s.find(x => x.cover)?.cover, l.name), h('div', { style: 'min-width:0' }, h('h2', { text: l.name }), h('p', { class: 'sub', text: s.length ? total(s) : '아직 곡이 없습니다' }), a)), rows(s, { pl: l })];
   },
   search() {
     const out = h('div'), input = h('input', { type: 'search', placeholder: '노래, 아티스트, 앨범, 가사', 'aria-label': '내 음악 검색', value: VIEW.words || '', autocomplete: 'off', oninput: run });
     function run() {
-      const q = VIEW.words = input.value, w = q.toLowerCase().normalize('NFC').split(/\s+/).filter(Boolean); if (!w.length) return out.replaceChildren(h('p', { class: 'sub', text: '추가한 음악 안에서 찾습니다.' }));
+      const q = VIEW.words = input.value, w = q.toLowerCase().normalize('NFC').split(/\s+/).filter(Boolean); if (!w.length) { const g = genres(); return out.replaceChildren(h('p', { class: 'sub', text: '추가한 음악 안에서 찾습니다.' }), ...(g.length ? [h('h3', { class: 'sec', text: '장르' }), genreCards(g)] : [])); }
       const hit = (...f) => { const t = f.join(' ').toLowerCase().normalize('NFC'); return w.every(x => t.includes(x)); };
-      const l = byTitle(all().filter(s => hit(s.title, s.artist, s.album))), al = albums().filter(a => hit(a.title, a.artist)), ly = byTitle(all().filter(s => !l.includes(s) && s.lyrics && hit(s.lyrics)));
+      const l = byTitle(all().filter(s => hit(s.title, s.artist, s.album, s.genre || ''))), al = albums().filter(a => hit(a.title, a.artist)), ly = byTitle(all().filter(s => !l.includes(s) && s.lyrics && hit(s.lyrics)));
       out.replaceChildren(...[al.length && h('h3', { class: 'sec', style: 'margin-top:0', text: '앨범' }), al.length && h('div', { class: 'grid' }, al.slice(0, 12).map(a => tile(a))), l.length && h('h3', { class: 'sec', text: '노래' }), l.length && rows(l), ly.length && h('h3', { class: 'sec', text: '가사에서 찾은 노래' }), ly.length && rows(ly), !l.length && !al.length && !ly.length && h('p', { class: 'sub', text: `'${q.trim()}'에 맞는 음악이 없습니다.` })].filter(Boolean)); mark();
     }
     run(); return [head('검색'), h('div', { class: 'field' }, ic('search'), input), out];
   }
 };
+const sideShow = v => { store.set('side', v); document.body.classList.toggle('wide-main', !v); draw(); };
+document.body.classList.toggle('wide-main', !store.get('side', true));
 let lastHash = null; const scrolls = new Map();
 function draw() {
-  let [r, arg] = where(); if (!VIEW[r] || typeof VIEW[r] !== 'function') r = 'recent';
+  let [r, arg] = where(); if (!VIEW[r] || typeof VIEW[r] !== 'function') r = 'home';
   const main = $('#main'), same = lastHash === location.hash, keep = same ? main.scrollTop : 0; lastHash = location.hash;
-  main.replaceChildren(...VIEW[r](arg).filter(Boolean)); main.scrollTop = same ? keep : scrolls.get(location.hash) || 0;
-  const on = { album: 'albums', artist: 'artists' }[r] || r;
-  $('#side').replaceChildren(h('h1', { text: '내 MP3' }), navBtn('search', 'search', '검색', on === 'search'), h('h2', { text: '보관함' }), navBtn('recent', 'clock', '최근 추가', on === 'recent'), ...NAV.map(([x, i, l]) => navBtn(x, i, l, on === x)),
-    h('h2', { text: '플레이리스트' }), ...lists.map(l => navBtn(['list', l.id], 'list', l.name, r === 'list' && arg === l.id)), h('button', { class: 'nav', type: 'button', onclick: () => makeList() }, ic('plus'), '새로 만들기'),
-    h('p', { id: 'usage', text: songs.size ? `${songs.size}곡, ${Math.max(1, Math.round(all().reduce((n, s) => n + s.size, 0) / 1e6))}MB가 이 기기에 저장됨` : '' }));
+  main.replaceChildren(h('button', { class: 'show btn', type: 'button', onclick: () => sideShow(true) }, ic('pane'), '메뉴 열기'), ...VIEW[r](arg).filter(Boolean)); main.scrollTop = same ? keep : scrolls.get(location.hash) || 0;
+  const on = { album: 'albums', artist: 'artists', genre: 'genres' }[r] || r;
+  const group = (k, title, ...kids) => h('details', { open: store.get('open.' + k, true), ontoggle: e => store.set('open.' + k, e.target.open) }, h('summary', {}, title, ic('down')), kids);
+  $('#side').replaceChildren(...[h('div', { class: 'top' }, h('h1', { text: '내 MP3' }), round('pane', '메뉴 숨기기', () => sideShow(false))), navBtn('home', 'house', '홈', on === 'home'), navBtn('search', 'search', '검색', on === 'search'),
+    (x => x.length > 0 && group('pins', '고정', x.map(p => h('button', { class: 'nav', type: 'button', 'aria-current': r === p.r && arg === p.id ? 'page' : null, onclick: () => go(p.r, p.id) }, art(p.cover, p.name, 'xs' + (p.r === 'artist' ? ' p' : '')), h('span', { class: 'cut', text: p.name })))))(pins()),
+    group('lib', '보관함', navBtn('recent', 'clock', '최근 추가', on === 'recent'), NAV.map(([x, i, l]) => navBtn(x, i, l, on === x))),
+    group('pl', '플레이리스트', navBtn('lists', 'album', '모두 보기', r === 'lists'), lists.map(l => navBtn(['list', l.id], 'list', l.name, r === 'list' && arg === l.id)), h('button', { class: 'nav', type: 'button', onclick: () => makeList() }, ic('plus'), '새로 만들기')),
+    h('p', { id: 'usage', text: songs.size ? `${songs.size}곡, ${Math.max(1, Math.round(all().reduce((n, s) => n + s.size, 0) / 1e6))}MB가 이 기기에 저장됨` : '' })].filter(Boolean));
   const tab = (x, i, l, sel) => h('button', { type: 'button', 'aria-current': sel ? 'page' : null, onclick: () => go(x) }, ic(i), l), pl = on === 'lists' || on === 'list';
-  $('#tabs').replaceChildren(tab('recent', 'home', '보관함', on !== 'search' && !pl), tab('lists', 'list', '플레이리스트', pl), tab('search', 'search', '검색', on === 'search'));
+  $('#tabs').replaceChildren(tab('home', 'house', '홈', on === 'home'), tab('recent', 'home', '보관함', !['home', 'search'].includes(on) && !pl), tab('lists', 'list', '플레이리스트', pl), tab('search', 'search', '검색', on === 'search'));
   paint();
 }
 $('#main').addEventListener('scroll', () => scrolls.set(location.hash, $('#main').scrollTop), { passive: true });
@@ -697,11 +762,11 @@ function paint() {
   document.title = on ? `${s.title} - 내 MP3` : '내 MP3';
   const k = [s.id, s.title, s.artist, s.cover, on, shuffle, repeat].join('\u0001');
   if (k !== barKey) { const f = bar.contains(document.activeElement) && document.activeElement.className; barKey = k;
-    bar.replaceChildren(h('div', { id: 'line' }), h('button', { id: 'open', type: 'button', 'aria-label': `${s.title}, 큰 화면으로 보기`, onclick: openNow }, artOf(s, 's'), h('span', { class: 'txt' }, h('span', { class: 'cut', text: s.title }), h('span', { class: 'sub cut', text: s.artist || WHO }))), shuf('tog wide'), round('prev', '이전 곡', prev, 'wide'), play(), round('next', '다음 곡', () => next()), rep('tog wide'));
+    bar.replaceChildren(h('div', { id: 'line' }), h('button', { id: 'open', type: 'button', 'aria-label': `${s.title}, 큰 화면으로 보기`, onclick: () => openNow() }, artOf(s, 's'), h('span', { class: 'txt' }, h('span', { class: 'cut', text: s.title }), h('span', { class: 'sub cut', text: s.artist || WHO }))), shuf('tog wide'), round('prev', '이전 곡', prev, 'wide'), play(), round('next', '다음 곡', () => next()), rep('tog wide'), round('words', '가사 보기', () => openNow('words'), 'wide extra'), round('queue', '재생 순서 보기', () => openNow('queue'), 'wide extra'), round('more', '재생 중인 곡 더 보기', () => songMenu(now()), 'wide extra'));
     if (f) [...bar.querySelectorAll('button')].find(b => b.className === f)?.focus(); }
   if ($('#now').open) big(play); tick(); session();
 }
-const openNow = () => { $('#now').showModal(); nowKey = null; paint(); };
+const openNow = p => { if (p) panel = p; $('#now').showModal(); nowKey = null; paint(); };
 function big(play) {
   const s = now(), d = $('#now'), on = !audio.paused, k = [s.id, s.title, s.artist, s.album, s.cover, s.lyrics, s.fav, on, shuffle, repeat, speed, sleepAt, sleepEnd, panel, panel === 'queue' && queue.slice(pos).map(x => x.id)].join('\u0001');
   if (k === nowKey) return; nowKey = k; const foc = d.contains(document.activeElement) && document.activeElement.getAttribute('data-f');
@@ -759,6 +824,9 @@ addEventListener('keydown', e => {
     queue = (q.order || []).map(i => b[i]).filter(live); base = b.filter(live); pos = queue.indexOf(cur); if (pos < 0) { queue = []; base = []; } else at = q.at || 0;
   }
   draw(); if (pos >= 0) load(pos, false, at);
+  const old = all().filter(s => s.genre === undefined);
+  for (const s of old) { try { const f = await tx('files', 'readonly', o => o.get(s.id)); s.genre = f ? genreOf((await readTags(f)).genre) : ''; await save(s); } catch { s.genre = ''; } }
+  if (old.some(s => s.genre)) draw();
 })();
 </script>
 </body>
