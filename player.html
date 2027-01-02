@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>내 MP3</title>
+<title>Music</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="내 MP3">
+<meta name="apple-mobile-web-app-title" content="Music">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111116" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14v4' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" sizes="180x180" href="music-icon.png">
+<link rel="icon" type="image/png" sizes="512x512" href="music-icon-512.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='112'%20fill='%23fff'/%3E%3Cg%20fill='%23111'%3E%3Cellipse%20cx='220'%20cy='362'%20rx='76'%20ry='58'%20transform='rotate%28-22%20220%20362%29'/%3E%3Cpath%20d='M262%20104h30c4%2062%2096%2078%2096%20162%200%2030-12%2054-28%2074%206-62-24-92-68-108v130h-30z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root {
   color-scheme: light dark;
@@ -739,7 +741,7 @@ function draw() {
   main.replaceChildren(h('button', { class: 'show btn', type: 'button', onclick: () => sideShow(true) }, ic('pane'), '메뉴 열기'), ...VIEW[r](arg).filter(Boolean)); main.scrollTop = same ? keep : scrolls.get(location.hash) || 0;
   const on = { album: 'albums', artist: 'artists', genre: 'genres' }[r] || r;
   const group = (k, title, ...kids) => h('details', { open: store.get('open.' + k, true), ontoggle: e => store.set('open.' + k, e.target.open) }, h('summary', {}, title, ic('down')), kids);
-  $('#side').replaceChildren(...[h('div', { class: 'top' }, h('h1', { text: '내 MP3' }), round('pane', '메뉴 숨기기', () => sideShow(false))), navBtn('home', 'house', '홈', on === 'home'), navBtn('search', 'search', '검색', on === 'search'),
+  $('#side').replaceChildren(...[h('div', { class: 'top' }, h('h1', { text: 'Music' }), round('pane', '메뉴 숨기기', () => sideShow(false))), navBtn('home', 'house', '홈', on === 'home'), navBtn('search', 'search', '검색', on === 'search'),
     (x => x.length > 0 && group('pins', '고정', x.map(p => h('button', { class: 'nav', type: 'button', 'aria-current': r === p.r && arg === p.id ? 'page' : null, onclick: () => go(p.r, p.id) }, art(p.cover, p.name, 'xs' + (p.r === 'artist' ? ' p' : '')), h('span', { class: 'cut', text: p.name })))))(pins()),
     group('lib', '보관함', navBtn('recent', 'clock', '최근 추가', on === 'recent'), NAV.map(([x, i, l]) => navBtn(x, i, l, on === x))),
     group('pl', '플레이리스트', navBtn('lists', 'album', '모두 보기', r === 'lists'), lists.map(l => navBtn(['list', l.id], 'list', l.name, r === 'list' && arg === l.id)), h('button', { class: 'nav', type: 'button', onclick: () => makeList() }, ic('plus'), '새로 만들기')),
@@ -757,9 +759,9 @@ let panel = '', barKey, nowKey, lines = null, holding = false;
 const rep = cls => { const b = round(repeat === 'one' ? 'one' : 'repeat', { off: '반복 안 함', all: '전체 반복', one: '한 곡 반복' }[repeat], cycle, cls); b.setAttribute('aria-pressed', repeat !== 'off'); return b; };
 const shuf = cls => { const b = round('shuffle', '랜덤 재생', () => { setShuffle(!shuffle); toast(shuffle ? '랜덤으로 재생합니다' : '원래 순서로 재생합니다'); }, cls); b.setAttribute('aria-pressed', shuffle); return b; };
 function paint() {
-  const s = now(), bar = $('#bar'); bar.hidden = !s; mark(); if (!s) { document.title = '내 MP3'; return; }
+  const s = now(), bar = $('#bar'); bar.hidden = !s; mark(); if (!s) { document.title = 'Music'; return; }
   const on = !audio.paused, play = () => round(on ? 'pause' : 'play', on ? '일시정지' : '재생', toggle, 'play');
-  document.title = on ? `${s.title} - 내 MP3` : '내 MP3';
+  document.title = on ? `${s.title} - Music` : 'Music';
   const k = [s.id, s.title, s.artist, s.cover, on, shuffle, repeat].join('\u0001');
   if (k !== barKey) { const f = bar.contains(document.activeElement) && document.activeElement.className; barKey = k;
     bar.replaceChildren(h('div', { id: 'line' }), h('button', { id: 'open', type: 'button', 'aria-label': `${s.title}, 큰 화면으로 보기`, onclick: () => openNow() }, artOf(s, 's'), h('span', { class: 'txt' }, h('span', { class: 'cut', text: s.title }), h('span', { class: 'sub cut', text: s.artist || WHO }))), shuf('tog wide'), round('prev', '이전 곡', prev, 'wide'), play(), round('next', '다음 곡', () => next()), rep('tog wide'), round('words', '가사 보기', () => openNow('words'), 'wide extra'), round('queue', '재생 순서 보기', () => openNow('queue'), 'wide extra'), round('more', '재생 중인 곡 더 보기', () => songMenu(now()), 'wide extra'));
